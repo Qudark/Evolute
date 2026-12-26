@@ -5,6 +5,7 @@
 import { buildDeck, shuffle } from '../data/deck.js';
 import { getSession } from '../session.js';
 import { mutate } from './state.js';
+import { initGameState, addLogEntry } from '../rules/evolution.js';
 
 const HAND_SIZE = 6;
 
@@ -58,8 +59,9 @@ export function startGame(){
       }
     });
     r.deck = deck;
-    r.foodCount = 0;
-    r.phase = 0;
     r.status = 'playing';
+    const game = initGameState(r);
+    const first = r.players.find(p => p.id === game.firstPlayerId);
+    addLogEntry(r, 'Игра началась. Первый игрок: ' + (first ? first.name : '—'));
   });
 }

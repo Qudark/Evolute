@@ -83,6 +83,27 @@
 .ingame-topbar .room-chip .you { color:#93a89a; }
 .ingame-topbar .sync-tag { font-size: 10.5px; color:#7d9787; }
 
+/* Строка состояния партии (ход · фаза · раунд · чей шаг) — этап 0. */
+.ingame-topbar .turn-chip {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: #93a89a;
+  font-size: 11px;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ingame-topbar .turn-chip.my-turn {
+  border-color: var(--c-growth);
+  background: var(--c-growth-soft);
+  color: var(--c-growth);
+}
+
 /* ===== ЗОНА 1 · ОППОНЕНТЫ (пропорциональная, со скроллом) =====
    ВАЖНО: скролл по вертикали (если стол соперника не влезает по
    высоте) живёт ТОЛЬКО на .opponent-scroll — самой .opponent-strip
@@ -358,6 +379,7 @@
     padding: 6px 12px;
   }
 
-  .ingame-topbar { padding: 0 0 6px; }
+  .ingame-topbar { padding: 0 0 6px; gap: 6px; }
   .ingame-topbar .room-chip { padding: 4px 10px 4px 6px; font-size: 11px; }
+  .ingame-topbar .turn-chip { padding: 4px 8px; font-size: 10px; }
 }

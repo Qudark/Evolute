@@ -8,13 +8,14 @@
    ============================================================ */
 import * as Storage from '../storage/index.js';
 import { getSession } from '../session.js';
+import { normalizeRoom } from '../rules/evolution.js';
 
 let room = null;
 let renderCallback = () => {};
 
 export function getRoom(){ return room; }
 
-export function setRoom(next){ room = next; }
+export function setRoom(next){ room = normalizeRoom(next); }
 
 export function setRenderCallback(fn){ renderCallback = fn; }
 
@@ -27,7 +28,7 @@ export async function mutate(mutatorFn){
   const session = getSession();
   const updated = await Storage.updateRoom(session.code, mutatorFn);
   if (updated){
-    room = updated;
+    room = normalizeRoom(updated);
     renderCallback();
   }
 }

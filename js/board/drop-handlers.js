@@ -6,6 +6,7 @@
 import { getType } from '../data/deck.js';
 import { getSession } from '../session.js';
 import { mutate } from './state.js';
+import { ensureGame, setFoodBase } from '../rules/evolution.js';
 import { drawCard } from './deck-view.js';
 import { chooseFace } from './face-choice-popup.js';
 import { chooseSymbiontSide } from './pair-choice-popup.js';
@@ -231,5 +232,8 @@ export function reorderSpecies(playerId, uids, insertIndex){
 }
 
 export function foodAdjust(delta){
-  mutate(r => { r.foodCount = Math.max(0, (r.foodCount || 0) + delta); });
+  mutate(r => {
+    const game = ensureGame(r).game;
+    setFoodBase(r, game.foodBase + delta);
+  });
 }

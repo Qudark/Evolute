@@ -16,6 +16,7 @@ css/01…14-*.css         — стили, разбитые по экранам/�
 js/data/cards.js          — КАРТЫ И ИХ ТЕКСТЫ. Правите баланс/описания — сюда.
 js/data/deck.js             — сборка и тасовка колоды
 js/data/phases.js             — стадии хода
+js/rules/evolution.js           — модель партии и расчёты по правилам (ход, еда, очки)
 js/config.js                    — сюда вставляете свои ключи Firebase (см. ниже)
 js/storage/                       — доступ к "серверу" комнаты (Firebase / тест / офлайн)
 js/telegram.js                      — интеграция с Telegram Mini Apps

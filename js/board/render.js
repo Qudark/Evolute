@@ -4,6 +4,7 @@
    ============================================================ */
 import { getRoom, myPlayer } from './state.js';
 import { getSession } from '../session.js';
+import { PHASES } from '../data/phases.js';
 import { renderSyncTag } from './sync-tag.js';
 import { renderLobby } from './lobby-view.js';
 import { renderPhaseTrack } from './phase-track.js';
@@ -38,6 +39,42 @@ export function render(){
   }
 }
 
+const PHASE_ROMAN = ['I', 'II', 'III', 'IV'];
+
+/* Короткая строка состояния партии в верхней панели: ход, фаза,
+   раунд и чей сейчас шаг. Пока это только индикатор модели
+   (этап 0); само переключение ходов появится на следующих этапах. */
+function renderTurnStatus(room, me){
+  const el = document.getElementById('turnChip');
+  if (!el) return;
+  const g = room.game;
+  if (!g){
+    el.style.display = 'none';
+    return;
+  }
+  el.style.display = '';
+  const active = room.players.find(p => p.id === g.activePlayerId);
+  const phaseTitle = (PHASES[g.phase] && PHASES[g.phase].title) || '';
+  const isMyTurn = !g.finished && !!active && active.id === me.id;
+
+  let text;
+  if (g.finished){
+    text = 'Партия завершена';
+  } else {
+    const parts = [`Ход ${g.turn}`, `${PHASE_ROMAN[g.phase] || ''} ${phaseTitle}`];
+    parts.push(`раунд ${g.round}`);
+    if (active) parts.push(isMyTurn ? 'ваш ход' : 'ходит ' + active.name);
+    text = parts.join(' · ');
+  }
+  el.textContent = text;
+  el.title = text;
+  el.dataset.turn = String(g.turn);
+  el.dataset.phase = String(g.phase);
+  el.dataset.round = String(g.round);
+  el.dataset.active = g.activePlayerId || '';
+  el.classList.toggle('my-turn', isMyTurn);
+}
+
 export function renderGame(){
   const room = getRoom();
   const me = myPlayer();
@@ -48,6 +85,7 @@ export function renderGame(){
   const myDiscard = me.discard || [];
 
   renderPhaseTrack(room);
+  renderTurnStatus(room, me);
   renderSyncTag(room);
 
   const session = getSession();
@@ -58,7 +96,7 @@ export function renderGame(){
   renderDeck(handleDrop);
   renderHand(myHand, handleDrop);
 
-  document.getElementById('foodCount').textContent = room.foodCount || 0;
+  document.getElementById('foodCount').textContent = (room.game ? room.game.foodBase : room.foodCount) || 0;
   document.getElementById('discardCount').textContent = myDiscard.length;
   document.getElementById('drawMeta').textContent = (room.deck ? room.deck.length : 0) + ' карт';
 }
