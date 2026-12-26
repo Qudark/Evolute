@@ -293,33 +293,64 @@ function resolveInsertIndex(container, x, y, excludeUids){
   if (!elAtPoint) return null;
   if (elAtPoint !== container && !container.contains(elAtPoint)) return null;
 
-  const siblings = Array.from(container.querySelectorAll('.species'))
-    .filter(el => !excludeUids.includes(el.dataset.speciesUid));
+  const units = getRemainingUnits(container, excludeUids);
+  if (units.length === 0) return 0;
 
-  if (siblings.length === 0) return 0;
-
-  const hovered = elAtPoint.closest('.species');
-  if (hovered && siblings.includes(hovered)){
-    const rect = hovered.getBoundingClientRect();
-    const idx = siblings.indexOf(hovered);
-    return x < rect.left + rect.width / 2 ? idx : idx + 1;
+  // Сравниваем x с центром всего юнита (одиночного вида или всей
+  // скреплённой пары/цепочки), а не отдельной карточки: так вставка
+  // получается только до или после пары целиком.
+  for (const unit of units){
+    if (x < (unit.left + unit.right) / 2) return unit.startIndex;
   }
+  return units[units.length - 1].endIndex + 1;
+}
 
-  for (let i = 0; i < siblings.length; i++){
-    const rect = siblings[i].getBoundingClientRect();
-    if (x < rect.left + rect.width / 2) return i;
-  }
-  return siblings.length;
+/* Оставшиеся виды (без excludeUids), сгруппированные в неделимые
+   юниты: соседи, скреплённые парной картой (.pair-gap.has-pair),
+   входят в один юнит, поэтому вставка никогда не встаёт между ними. */
+function getRemainingUnits(container, excludeUids){
+  const units = [];
+  let current = null;
+  let gapBonded = false;
+  let idx = 0;
+  Array.from(container.children).forEach(child => {
+    if (!child.classList) return;
+    if (child.classList.contains('species')){
+      if (excludeUids.includes(child.dataset.speciesUid)){
+        current = null;
+        gapBonded = false;
+        return;
+      }
+      const rect = child.getBoundingClientRect();
+      if (current && gapBonded){
+        current.els.push(child);
+        current.left = Math.min(current.left, rect.left);
+        current.right = Math.max(current.right, rect.right);
+        current.endIndex = idx;
+      } else {
+        current = { els: [child], left: rect.left, right: rect.right, startIndex: idx, endIndex: idx };
+        units.push(current);
+      }
+      idx++;
+      gapBonded = false;
+    } else if (child.classList.contains('pair-gap')){
+      gapBonded = child.classList.contains('has-pair');
+    }
+  });
+  return units;
 }
 
 function highlightInsertTarget(container, x, y, excludeUids){
   clearInsertHighlight(container);
   const elAtPoint = document.elementFromPoint(x, y);
   const hovered = elAtPoint && elAtPoint.closest('.species');
-  if (hovered && !excludeUids.includes(hovered.dataset.speciesUid) && container.contains(hovered)){
-    const rect = hovered.getBoundingClientRect();
-    hovered.classList.add(x < rect.left + rect.width / 2 ? 'reorder-before' : 'reorder-after');
-  }
+  if (!hovered || !container.contains(hovered) || excludeUids.includes(hovered.dataset.speciesUid)) return;
+  const units = getRemainingUnits(container, excludeUids);
+  const unit = units.find(u => u.els.includes(hovered));
+  if (!unit) return;
+  const before = x < (unit.left + unit.right) / 2;
+  const target = before ? unit.els[0] : unit.els[unit.els.length - 1];
+  target.classList.add(before ? 'reorder-before' : 'reorder-after');
 }
 
 function clearInsertHighlight(container){

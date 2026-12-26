@@ -14,9 +14,19 @@ import { reset as resetAppearTracker } from './appear-tracker.js';
 
 let unsubscribe = null;
 let controlsReady = false;
+let dragListenerReady = false;
+let pendingFresh = null; // { code, room } — обновление, пришедшее во время перетаскивания
+
+function applyFresh(code, freshRoom){
+  const session = getSession();
+  if (!session || session.code !== code) return; // пришло из старой комнаты
+  setRoom(freshRoom);
+  render();
+}
 
 export function enter(initialRoom){
   resetAppearTracker(); // новая партия — карты снова "появляются" красиво
+  pendingFresh = null;
   setRoom(initialRoom);
   setRenderCallback(render);
 
@@ -28,10 +38,25 @@ export function enter(initialRoom){
 
   if (unsubscribe) unsubscribe();
   unsubscribe = Storage.subscribe(session.code, (freshRoom) => {
-    if (Drag.isDragging()) return; // не дёргаем DOM во время жеста
-    setRoom(freshRoom);
-    render();
+    if (Drag.isDragging()){
+      // Не дёргаем DOM во время жеста, но и не теряем обновление:
+      // применим его сразу после окончания перетаскивания.
+      pendingFresh = { code: session.code, room: freshRoom };
+      return;
+    }
+    pendingFresh = null;
+    applyFresh(session.code, freshRoom);
   });
+
+  if (!dragListenerReady){
+    dragListenerReady = true;
+    Drag.onActiveChange(active => {
+      if (active || !pendingFresh) return;
+      const { code, room } = pendingFresh;
+      pendingFresh = null;
+      applyFresh(code, room);
+    });
+  }
 
   render();
   if (!controlsReady){

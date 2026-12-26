@@ -9,13 +9,30 @@ import { createGhost, moveGhost, removeGhost } from './ghost.js';
 import { zoneUnder, highlightZone, clearZoneHighlight, zoneToPayload } from './dropzone.js';
 
 let active = false;
+const activeListeners = new Set();
+
+function setDragging(v){
+  const next = !!v;
+  if (next === active) return;
+  active = next;
+  activeListeners.forEach(fn => {
+    try { fn(active); } catch(err){ console.error(err); }
+  });
+}
 
 export function isDragging(){ return active; }
+
+/* Подписка на начало/окончание любого перетаскивания (карта из руки,
+   вид на столе, колода). Возвращает функцию отписки. */
+export function onActiveChange(fn){
+  activeListeners.add(fn);
+  return () => activeListeners.delete(fn);
+}
 
 /* Позволяет другим модулям (например, жесту руки-гармошки в
    hand-view.js, у которого своя, более сложная логика перетаскивания)
    пометить "идёт перетаскивание" без использования makeDraggable(). */
-export function setActive(v){ active = !!v; }
+export function setActive(v){ setDragging(v); }
 
 export function makeDraggable(el, data, onDrop){
   el.setAttribute('data-draggable', 'true');
@@ -25,7 +42,7 @@ export function makeDraggable(el, data, onDrop){
 function startDrag(e, el, payload, onDropCb){
   if (e.button === 2) return; // правая кнопка мыши — игнор
   e.preventDefault();
-  active = true;
+  setDragging(true);
 
   const pointerId = e.pointerId;
   try { el.setPointerCapture(pointerId); } catch(err){ /* не критично */ }
@@ -59,7 +76,7 @@ function startDrag(e, el, payload, onDropCb){
 
     removeGhost(ghost);
     el.style.opacity = '';
-    active = false;
+    setDragging(false);
   }
 
   window.addEventListener('pointermove', move);

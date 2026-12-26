@@ -11,6 +11,7 @@ import { renderGame } from './render.js';
 import { foodAdjust } from './drop-handlers.js';
 import { markDropzone } from './dropzone-utils.js';
 import * as Opponents from './opponents-view.js';
+import * as Drag from '../drag/index.js';
 
 function currentOpponents(){
   const room = getRoom();
@@ -45,20 +46,24 @@ export function setupControls(){
   const discardPile = document.getElementById('discardPile');
   if (discardPile) markDropzone(discardPile, { zoneType: 'discard' });
 
-  // Режим карусели соперников (стрелки+фиксированное имя вместо
-  // рядного показа) выбирается по window.innerWidth и раньше
-  // пересчитывался только при обычной перерисовке стола (ход,
-  // обновление руки и т.п.). Если сменить размер окна/повернуть
-  // телефон БЕЗ игрового события — стрелки и имя оставались в
-  // прежнем режиме до следующего рендера. Пересчитываем отдельно,
-  // с дебаунсом, чтобы не дёргать перерисовку на каждый пиксель.
+  // При смене размера окна/повороте телефона нужно перерисовать весь
+  // стол, а не только соперников: рука и собственные виды вычисляют
+  // размеры/координаты от ширины и высоты контейнеров при рендере.
+  // Иначе карты руки остаются на старых координатах и уезжают за экран.
+  // С дебаунсом, чтобы не дёргать перерисовку на каждый пиксель.
   let resizeTimer = null;
+  function refitAfterResize(){
+    const room = getRoom();
+    if (!room || room.status === 'lobby') return;
+    if (Drag.isDragging()){
+      // Не перерисовываем DOM посреди жеста — попробуем чуть позже.
+      resizeTimer = setTimeout(refitAfterResize, 200);
+      return;
+    }
+    renderGame();
+  }
   window.addEventListener('resize', () => {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(() => {
-      const room = getRoom();
-      if (!room || room.status === 'lobby') return;
-      Opponents.renderOpponents(currentOpponents());
-    }, 150);
+    resizeTimer = setTimeout(refitAfterResize, 150);
   });
 }

@@ -29,6 +29,20 @@ export async function saveRoom(key, room){
   return true;
 }
 
+/* Атомарное чтение-изменение-запись через транзакцию RTDB.
+   Если комната уже удалена или транзакция прервана — возвращаем null. */
+export async function updateRoom(key, mutatorFn){
+  let aborted = false;
+  const result = await db.ref(key).transaction(current => {
+    if (!current){ aborted = true; return; } // undefined прерывает транзакцию
+    mutatorFn(current);
+    current.updatedAt = Date.now();
+    return current;
+  }, null, false);
+  if (aborted || !result || !result.committed) return null;
+  return result.snapshot.exists() ? result.snapshot.val() : null;
+}
+
 export function subscribe(key, onChange){
   const ref = db.ref(key);
   const handler = snap => { if (snap.exists()) onChange(snap.val()); };

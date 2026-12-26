@@ -17,7 +17,13 @@ export function renderLobby(room){
   room.players.forEach(p => {
     const row = document.createElement('div');
     row.className = 'player-row';
-    row.innerHTML = `<span class="dot"></span><span class="name">${p.name}</span>`;
+    // Имя приходит из общей комнаты — вставляем только как текст,
+    // без innerHTML, чтобы через него нельзя было внедрить разметку/скрипт.
+    row.innerHTML = '<span class="dot"></span>';
+    const nameEl = document.createElement('span');
+    nameEl.className = 'name';
+    nameEl.textContent = p.name;
+    row.appendChild(nameEl);
     if (p.id === session.playerId){
       const tag = document.createElement('span');
       tag.className = 'youtag';

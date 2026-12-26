@@ -3,7 +3,7 @@
    валидация полей, запись в storage, обновление сессии.
    ============================================================ */
 import * as Storage from '../storage/index.js';
-import { setSession } from '../session.js';
+import { setSession, getSavedPlayerId } from '../session.js';
 import { genCode, genId } from './codegen.js';
 
 function newPlayer(id, name){
@@ -36,7 +36,16 @@ export async function onJoin({ code, name, onError, onSuccess }){
 
   const existing = room.players.find(p => p.name.toLowerCase() === name.toLowerCase());
   if (existing){
-    setSession({ code, playerId: existing.id, name });
+    // После старта партии под существующим именем пускаем только тот
+    // же браузер, где игрок создавал комнату или входил в лобби
+    // (playerId сохранён в localStorage). Иначе кто угодно, зная код
+    // комнаты и имя, мог бы занять чужое место и получить чужую руку.
+    const sameBrowser = getSavedPlayerId(code, name) === existing.id;
+    if (room.status !== 'lobby' && !sameBrowser){
+      onError('Это имя уже занято в игре. Продолжить партию под ним можно только из того браузера, где вы её начинали.');
+      return;
+    }
+    setSession({ code, playerId: existing.id, name: existing.name || name });
     onSuccess(room);
     return;
   }

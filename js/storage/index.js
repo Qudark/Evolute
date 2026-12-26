@@ -44,17 +44,29 @@ export async function saveRoom(code, room){
   return Local.saveRoom(key, room);
 }
 
+/* Очередь мутаций внутри вкладки: даже если пользователь дважды
+   быстро нажал на колоду, вторая мутация не начнётся, пока не
+   завершится первая. */
+let updateQueue = Promise.resolve();
+function enqueueUpdate(task){
+  const run = updateQueue.then(task, task);
+  updateQueue = run.then(() => {}, () => {});
+  return run;
+}
+
 /* Читает свежую копию, применяет мутатор, сохраняет.
-   На «firebase»/«claude» это read-modify-write без блокировок —
-   при одновременных действиях двух игроков в одну миллисекунду
-   возможна гонка (последний write побеждает). Для игры с
-   друзьями по очереди это не проблема. */
-export async function updateRoom(code, mutatorFn){
-  const room = await getRoom(code);
-  if (!room) return null;
-  mutatorFn(room);
-  await saveRoom(code, room);
-  return room;
+   На Firebase — атомарная транзакция RTDB (защищает и от гонки
+   между разными вкладками/устройствами). На «claude»/«local»
+   остаётся read-modify-write, но последовательный в рамках вкладки. */
+export function updateRoom(code, mutatorFn){
+  return enqueueUpdate(async () => {
+    if (mode === 'firebase') return Firebase.updateRoom(roomKey(code), mutatorFn);
+    const room = await getRoom(code);
+    if (!room) return null;
+    mutatorFn(room);
+    await saveRoom(code, room);
+    return room;
+  });
 }
 
 /* Подписка на изменения комнаты.

@@ -23,7 +23,6 @@ import { markDropzone } from './dropzone-utils.js';
 import { shouldAnimate } from './appear-tracker.js';
 
 const PLAY_THRESHOLD_Y = -55; // сколько нужно потянуть вверх, чтобы начался перенос карты
-const MIN_STEP_RATIO = 0.30;  // минимальный шаг между картами (доля ширины карты) — теснее некуда
 const MAX_STEP_RATIO = 0.94;  // максимальный шаг — почти не перекрываются, когда карт мало
 const REST_HIDE_RATIO = 0.5;  // в покое видна только половина карты — вторая спрятана плашкой ::after (13-hand.css)
 
@@ -192,10 +191,13 @@ export function renderHand(hand, handleDropCb){
   const containerWidth = strip.clientWidth;
   const cardW = cards[0].offsetWidth;
   const cardH = cards[0].offsetHeight;
-  const minStep = cardW * MIN_STEP_RATIO;
   const maxStep = cardW * MAX_STEP_RATIO;
+  // Шаг всегда вписывает всю руку в ширину контейнера: при большом
+  // количестве карт карты просто сильнее перекрываются (раньше шаг
+  // упирался в минимум 0.30 ширины и последние карты уезжали за экран).
+  const fitStep = cards.length > 1 ? (containerWidth - cardW) / (cards.length - 1) : 0;
   const step = cards.length > 1
-    ? Math.min(maxStep, Math.max(minStep, (containerWidth - cardW) / (cards.length - 1)))
+    ? Math.max(0, Math.min(maxStep, fitStep))
     : 0;
   const totalWidth = cardW + step * (cards.length - 1);
   const startX = Math.max(0, (containerWidth - totalWidth) / 2);

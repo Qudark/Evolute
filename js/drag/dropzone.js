@@ -53,6 +53,7 @@ export function zoneToPayload(zone){
     type: zone.dataset.zoneType,
     playerId: zone.dataset.zonePlayer,
     speciesIdx: zone.dataset.zoneSpecies,
+    speciesUid: zone.dataset.speciesUid,
     leftUid: zone.dataset.zoneLeftUid,
     rightUid: zone.dataset.zoneRightUid,
   };

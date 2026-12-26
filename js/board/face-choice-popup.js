@@ -22,11 +22,16 @@ export function chooseFace(typeId, onChoose){
   function cleanup(){
     overlay.classList.remove('open');
     box.querySelectorAll('.face-choice-btn').forEach(b => b.removeEventListener('click', onClick));
+    overlay.removeEventListener('click', onBackdropClick);
   }
   function onClick(e){
     const faceIdx = Number(e.currentTarget.dataset.face);
     cleanup();
     onChoose(faceIdx);
   }
+  function onBackdropClick(e){
+    if (e.target === overlay) cleanup(); // клик мимо окна — отмена, карта остаётся в руке
+  }
   box.querySelectorAll('.face-choice-btn').forEach(b => b.addEventListener('click', onClick));
+  overlay.addEventListener('click', onBackdropClick);
 }

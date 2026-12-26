@@ -110,6 +110,11 @@ function commitPairProperty(payload, playerId, leftUid, rightUid, faceIdx, symbi
     const spA = target.table.find(sp => sp.card.uid === leftUid);
     const spB = target.table.find(sp => sp.card.uid === rightUid);
     if (!spA || !spB) return; // один из видов сбросили, пока игрок выбирал симбионта
+    // Пока был открыт попап, виды могли переставить — пара обязана
+    // оставаться соседями, иначе карта пропадёт из руки в никуда.
+    const idxA = target.table.indexOf(spA);
+    const idxB = target.table.indexOf(spB);
+    if (Math.abs(idxA - idxB) !== 1) return;
 
     const [card] = me.hand.splice(handIdx, 1);
     card.face = faceIdx;
@@ -137,7 +142,10 @@ function commitProperty(payload, zone, faceIdx){
     if (!target.table) target.table = [];
     const idx = me.hand.findIndex(c => c.uid === payload.uid);
     if (idx < 0) return;
-    const sp = target.table[Number(zone.speciesIdx)];
+    // Ищем вид по стабильному uid: индекс в массиве мог устареть,
+    // пока игрок выбирал сторону карты (стол успели переставить).
+    const sp = (zone.speciesUid && target.table.find(x => x.card.uid === zone.speciesUid))
+      || target.table[Number(zone.speciesIdx)];
     if (!sp) return;
     if (!sp.props) sp.props = [];
     const [card] = me.hand.splice(idx, 1);
@@ -198,6 +206,11 @@ export function discardSpecies(playerId, speciesUid){
    мысленно убран из ряда (так её и вычисляет table-gestures.js,
    перебирая оставшихся соседей) — поэтому здесь он просто
    splice-ится обратно по этому индексу без досчёта. */
+function areBonded(spA, spB){
+  return (spA.props || []).some(pc => pc.pairWith === spB.card.uid)
+    || (spB.props || []).some(pc => pc.pairWith === spA.card.uid);
+}
+
 export function reorderSpecies(playerId, uids, insertIndex){
   mutate(r => {
     const target = r.players.find(p => p.id === playerId);
@@ -209,6 +222,9 @@ export function reorderSpecies(playerId, uids, insertIndex){
     let idx = insertIndex;
     if (idx < 0) idx = 0;
     if (idx > rest.length) idx = rest.length;
+    // Не вставляем перетаскиваемый блок внутрь уже связанной пары —
+    // иначе пара разорвётся, а её карта останется висеть в props.
+    if (idx > 0 && idx < rest.length && areBonded(rest[idx - 1], rest[idx])) return;
     rest.splice(idx, 0, ...block);
     target.table = rest;
   });
