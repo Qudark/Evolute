@@ -1,0 +1,157 @@
+// Запускать явно. Нужны playwright-core, Chromium и доступ к Firebase.
+const { chromium } = require('playwright-core');
+const assert = require('node:assert/strict');
+const url = process.env.EVO_URL || 'http://127.0.0.1:8765/';
+
+async function run(){
+  const browser = await chromium.launch({ executablePath: process.env.EVO_BROWSER });
+  const errors = [];
+  const a = await browser.newPage({ viewport:{ width:390, height:844 }, hasTouch:true });
+  const b = await browser.newPage();
+  let testRoom;
+  try {
+    // Оба клиента используют одну и ту же версию SDK с CDN.
+    const sdk = new Map();
+    for (const p of [a,b]){
+      p.setDefaultTimeout(35000);
+      await p.route('https://fonts.googleapis.com/**', route => route.fulfill({contentType:'text/css',body:''}));
+      await p.route('https://telegram.org/js/**', route => route.fulfill({contentType:'text/javascript',body:''}));
+      await p.route('https://www.gstatic.com/firebasejs/**', async route => {
+        const src = route.request().url();
+        for (let i = 0; i < 3 && !sdk.has(src); i++){
+          try {
+            const response = await route.fetch({timeout:18000});
+            if (response.ok()) sdk.set(src, await response.body());
+          } catch (err) { console.warn('Firebase CDN', err.message.split('\n')[0]); }
+        }
+        if (!sdk.has(src)) return route.continue();
+        await route.fulfill({contentType:'text/javascript', body:sdk.get(src)});
+      });
+      p.on('pageerror', e => errors.push(e.message));
+      p.on('requestfailed', req => console.warn(req.url().split('?')[0], req.failure().errorText));
+      await p.goto(url, {waitUntil:'domcontentloaded', timeout:90000});
+      console.log('Loaded', url);
+      await p.waitForSelector('#rollFood', {state:'attached'});
+      assert.equal(await p.evaluate(() => window.firebase?.apps.length), 1);
+    }
+    // Создаём только по свободному ключу, без перезаписи чужой комнаты.
+    testRoom = await a.evaluate(async () => {
+      const {genCode, genId} = await import('./js/lobby/codegen.js');
+      const code = genCode(), id = genId();
+      const ref = firebase.database().ref('evo_room_' + code);
+      const result = await ref.transaction(current => current === null ? {
+        code, maxPlayers:2, status:'lobby', players:[{id, name:'EvoA'}],
+        createdAt:Date.now(), phase:0, foodCount:0,
+      } : undefined);
+      if (!result.committed) throw Error('Код уже занят');
+      return {code, id};
+    });
+    console.log('Test room', testRoom.code);
+    for (const [p, name] of [[a,'EvoA'], [b,'EvoB']]){
+      await p.fill('#joinCode', testRoom.code);
+      await p.fill('#joinName', name);
+      await p.click('#btnJoin');
+      await p.waitForSelector('#lobbyCodeBig');
+    }
+    await a.click('#btnStart');
+    await b.waitForSelector('#turnChip');
+    await a.waitForSelector('#turnChip');
+    await a.evaluate(async () => {
+      const {myPlayer} = await import('./js/board/state.js');
+      const {handleDrop} = await import('./js/board/drop-handlers.js');
+      const p = myPlayer();
+      handleDrop({kind:'hand', uid:p.hand[0].uid}, {type:'newspecies', playerId:p.id});
+    });
+    await b.waitForSelector('.opponent-species .food-badge');
+    const initial = await b.evaluate(async code =>
+      (await firebase.database().ref('evo_room_' + code).get()).val().players[0].table[0], testRoom.code);
+    assert.deepEqual([initial.food, initial.blueFood, initial.fat, initial.sleptTurn], [0,0,0,0]);
+    await a.evaluate(async () => {
+      const {mutate} = await import('./js/board/state.js');
+      await mutate(r => {
+        const sp = r.players[0].table[0];
+        for (let i = 0; i < 2; i++){
+          const pile = [r.deck, ...r.players.map(p => p.hand)].find(cards => cards.some(c => c.typeId.endsWith('_fat')));
+          const index = pile.findIndex(c => c.typeId.endsWith('_fat'));
+          const [card] = pile.splice(index, 1);
+          sp.props.push({...card, face:1});
+        }
+      });
+    });
+    await a.tap('#menuDots');
+    await a.selectOption('#phaseSelect', '2');
+    await b.waitForSelector('#turnChip[data-phase="2"]');
+    await a.tap('#rollFood');
+    await b.waitForFunction(() => Number(document.querySelector('#bankTotal').textContent) >= 3);
+    const start = Number(await b.textContent('#bankTotal'));
+    const wait = (food, blue, fat, base) => b.waitForFunction(async expected => {
+      const {getRoom} = await import('./js/board/state.js');
+      const room = getRoom(), sp = room.players[0].table[0];
+      return [sp.food, sp.blueFood, sp.fat, room.game.foodBase, room.foodCount]
+        .every((value, i) => value === expected[i]);
+    }, [food, blue, fat, base, base]);
+    await a.tap('.player-species .food-badge');
+    await a.tap('#takeRed');
+    await wait(1,0,0,start-1);
+    await a.tap('#takeBlue');
+    await wait(1,0,1,start-1);
+    await a.tap('#takeRed');
+    await wait(1,0,2,start-2);
+    await a.tap('#clearFood');
+    await wait(0,0,2,start-2);
+    await a.selectOption('#fatAmount', '2');
+    await a.tap('#useFat');
+    await wait(2,2,0,start-2);
+    await b.waitForSelector('.opponent-species .token.blue');
+    await a.tap('#feeding form button');
+    await a.waitForSelector('#feeding', {state:'hidden'});
+    assert.ok(await a.evaluate(() => document.body.scrollWidth <= innerWidth));
+    if (process.env.EVO_SHOT) await a.screenshot({path:process.env.EVO_SHOT});
+    const raw = await b.evaluate(async code => (await firebase.database().ref('evo_room_' + code).get()).val(), testRoom.code);
+    const sp = raw.players[0].table[0];
+    assert.deepEqual([sp.food, sp.blueFood, sp.fat, sp.sleptTurn], [2,2,0,0]);
+    assert.equal(raw.game.diceTotal, start);
+    // Два клиента претендуют на последнюю красную фишку.
+    await b.evaluate(async () => {
+      const {mutate} = await import('./js/board/state.js');
+      const {setFoodBase} = await import('./js/rules/evolution.js');
+      await mutate(r => {
+        const player = r.players[1];
+        player.table.push({card:player.hand.pop()});
+        r.players[0].table[0].food = 0;
+        r.players[0].table[0].blueFood = 0;
+        setFoodBase(r, 1);
+      });
+    });
+    await a.waitForSelector('.opponent-species .food-badge');
+    await Promise.all([a,b].map(p => p.click('.player-species .food-badge')));
+    await Promise.all([a,b].map(p => p.click('#takeRed')));
+    for (const p of [a,b]){
+      await p.waitForFunction(async () => {
+        const {getRoom} = await import('./js/board/state.js');
+        const r = getRoom();
+        return r.game.foodBase === 0 && r.foodCount === 0 &&
+          r.players.reduce((sum, player) => sum + player.table[0].food, 0) === 1;
+      });
+    }
+    assert.deepEqual(errors, []);
+    console.log('PASS Firebase, mobile, sync, feeding, fat');
+  } catch (error) {
+    console.error(error, errors);
+    throw error;
+  } finally {
+    try {
+      if (testRoom) {
+        const removed = await a.evaluate(async ({code,id}) => {
+          const ref = firebase.database().ref('evo_room_' + code);
+          // До подписки первый вызов transaction может получить null из кеша.
+          const result = await ref.transaction(r => !r || r.players?.[0]?.id === id ? null : undefined);
+          return result.committed && !(await ref.get()).exists();
+        }, testRoom);
+        assert.ok(removed, 'Проверьте очистку тестовой комнаты');
+        console.log('Removed', testRoom.code);
+      }
+    } finally { await browser.close(); }
+  }
+}
+run().catch(e => { console.error(e); process.exitCode = 1; });

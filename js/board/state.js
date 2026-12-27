@@ -8,7 +8,7 @@
    ============================================================ */
 import * as Storage from '../storage/index.js';
 import { getSession } from '../session.js';
-import { normalizeRoom } from '../rules/evolution.js';
+import { ensureGame, normalizeRoom } from '../rules/evolution.js';
 
 let room = null;
 let renderCallback = () => {};
@@ -26,7 +26,12 @@ export function myPlayer(){
 
 export async function mutate(mutatorFn){
   const session = getSession();
-  const updated = await Storage.updateRoom(session.code, mutatorFn);
+  const updated = await Storage.updateRoom(session.code, raw => {
+    // Firebase не хранит пустые массивы. Каждый повтор транзакции
+    // получает свежий снимок, включая комнаты прежних версий.
+    mutatorFn(ensureGame(raw));
+    normalizeRoom(raw); // в том числе только что выложенные виды
+  });
   if (updated){
     room = normalizeRoom(updated);
     renderCallback();

@@ -13,6 +13,7 @@ import { renderPlayerTable } from './player-table-view.js';
 import { renderDeck } from './deck-view.js';
 import { renderHand } from './hand-view.js';
 import { handleDrop } from './drop-handlers.js';
+import { renderFeeding } from './feeding-view.js';
 
 export function render(){
   const room = getRoom();
@@ -96,7 +97,7 @@ export function renderGame(){
   renderDeck(handleDrop);
   renderHand(myHand, handleDrop);
 
-  document.getElementById('foodCount').textContent = (room.game ? room.game.foodBase : room.foodCount) || 0;
+  renderFeeding(room, me);
   document.getElementById('discardCount').textContent = myDiscard.length;
   document.getElementById('drawMeta').textContent = (room.deck ? room.deck.length : 0) + ' карт';
 }

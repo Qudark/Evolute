@@ -13,6 +13,7 @@ import { cardEl } from './card-view.js';
 import { markDropzone } from './dropzone-utils.js';
 import { shouldAnimate } from './appear-tracker.js';
 import { getFace } from '../data/deck.js';
+import { foodBadge } from './feeding-view.js';
 
 export function createSpeciesCard(sp, idx, playerId, owner){
   const props = sp.props || [];
@@ -30,7 +31,7 @@ export function createSpeciesCard(sp, idx, playerId, owner){
     wrap.style.animation = 'cardAppear 0.4s ease ' + (idx * 0.06) + 's both';
   }
 
-  wrap.appendChild(cardEl(props));
+  wrap.append(foodBadge(sp, owner), cardEl(props));
 
   return wrap;
 }

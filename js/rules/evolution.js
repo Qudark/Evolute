@@ -341,7 +341,9 @@ export function normalizeSpecies(species){
   if (!species || typeof species !== 'object') return species;
   if (!Array.isArray(species.props)) species.props = [];
   species.food = nonNegInt(species.food, 0);
-  species.fat = nonNegInt(species.fat, 0);
+  // В старых комнатах цвет еды неизвестен. Считаем её красной.
+  species.blueFood = Math.min(species.food, nonNegInt(species.blueFood));
+  species.fat = Math.min(fatCapacity(species), nonNegInt(species.fat));
   if (!Array.isArray(species.usedProps)) species.usedProps = [];
   species.sleptTurn = nonNegInt(species.sleptTurn, 0);
   return species;
