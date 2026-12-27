@@ -7,6 +7,7 @@ import { getType } from '../data/deck.js';
 import { getSession } from '../session.js';
 import { getRoom, mutate } from './state.js';
 import { adjustBase } from '../rules/turns.js';
+import { discardAnimal } from '../rules/predation.js';
 import { now } from '../storage/index.js';
 import { drawCard } from './deck-view.js';
 import { chooseFace } from './face-choice-popup.js';
@@ -184,17 +185,7 @@ function dropAsDiscard(payload){
 export function discardSpecies(playerId, speciesUid){
   mutate(r => {
     const target = r.players.find(p => p.id === playerId);
-    if (!target || !target.table) return;
-    const idx = target.table.findIndex(sp => sp.card.uid === speciesUid);
-    if (idx < 0) return;
-    const [sp] = target.table.splice(idx, 1);
-    if (!target.discard) target.discard = [];
-    target.discard.push(sp.card, ...(sp.props || []));
-
-    target.table.forEach(other => {
-      if (!other.props) return;
-      other.props = other.props.filter(pc => pc.pairWith !== speciesUid);
-    });
+    if (target) discardAnimal(target,speciesUid);
   });
 }
 

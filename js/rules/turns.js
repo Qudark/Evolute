@@ -1,7 +1,8 @@
 import {
-  PHASE, isFed, isFull, nextPlayerId, playerById, turnOrderIds, setFoodBase, setPhase,
+  PHASE, isFed, nextPlayerId, playerById, turnOrderIds, setFoodBase, setPhase,
 } from './evolution.js';
-import { applyRoll, clearFood, convertFat, feed, prepareRoll } from './feeding.js';
+import { applyRoll, canReceive, clearFood, convertFat, feed, prepareRoll } from './feeding.js';
+import { beginHunt, canHunt, defend, defenses, discardAnimal } from './predation.js';
 
 export const ROLL_MS = 4200;
 export const EMPTY_MS = 2000;
@@ -45,7 +46,12 @@ export function ready(room, playerId, step, now, rng = Math.random){
 }
 
 export function canEat(room, player){
-  return player.table.some(sp => !isFull(room, sp));
+  return player.table.some(sp => canReceive(room, player, sp));
+}
+
+export function hasMealAction(room, player){
+  if (room.game.foodBase) return canEat(room,player);
+  return !room.game.passed.includes(player.id) && canHunt(room,player);
 }
 
 function eligible(room){
@@ -54,6 +60,7 @@ function eligible(room){
 
 function nextTurn(room, now){
   for (const player of room.players){
+    for (const sp of player.table.filter(s => s.poisoned)) discardAnimal(player,sp.card.uid);
     for (const sp of player.table){
       sp.wasHungry = !isFed(room, sp);
       clearFood(sp);
@@ -65,7 +72,7 @@ function nextTurn(room, now){
   enterPhase(room, PHASE.DEVELOPMENT, now);
   Object.assign(room.game, {
     turn:room.game.turn + 1, firstPlayerId:first, activePlayerId:first,
-    feedingFirstId:null, passed:[],
+    feedingFirstId:null, passed:[], hunt:null, cooperationUsed:[],
   });
 }
 
@@ -73,11 +80,14 @@ function advanceFeeding(room, now){
   const g = room.game;
   const order = turnOrderIds(room, g.feedingFirstId);
   const current = order.indexOf(g.activePlayerId);
-  for (let i = 1; g.foodBase && i <= order.length; i++){
+  for (let i = 1; i <= order.length; i++){
     const index = (current + i) % order.length;
     const player = playerById(room, order[index]);
-    if (!canEat(room, player)) continue;
-    if (index <= current) g.round++;
+    if (!hasMealAction(room, player)) continue;
+    if (index <= current){
+      g.round++;
+      g.cooperationUsed = [];
+    }
     g.activePlayerId = player.id;
     g.step++;
     return;
@@ -92,7 +102,8 @@ export function transitionAt(room){
   const g = room.game;
   if (!g.autoTurns) return null;
   if (g.phase === PHASE.FOOD_BASE) return g.phaseStartedAt + ROLL_MS;
-  if (g.phase === PHASE.FEEDING && (!g.foodBase || !canEat(room, playerById(room, g.activePlayerId)))){
+  if (g.hunt) return defenses(room).length ? null : 0;
+  if (g.phase === PHASE.FEEDING && !hasMealAction(room, playerById(room, g.activePlayerId))){
     return g.phaseStartedAt + EMPTY_MS;
   }
   return null;
@@ -108,6 +119,8 @@ export function tick(room, step, now, rng = Math.random){
     enterPhase(room, PHASE.FEEDING, now);
     Object.assign(room.game, { feedingFirstId:first, activePlayerId:first, passed:[] });
   } else {
+    // Если в песочнице убрали участника боя, не оставляем вечное ожидание.
+    room.game.hunt = null;
     advanceFeeding(room, now);
   }
 }
@@ -116,7 +129,7 @@ export function tick(room, step, now, rng = Math.random){
 export function takeFood(room, playerId, uid, step, now, fatCount = null){
   const g = room.game;
   if (!g.autoTurns || g.phase !== PHASE.FEEDING || g.step !== step ||
-      g.activePlayerId !== playerId || !g.foodBase) return false;
+      g.activePlayerId !== playerId || !g.foodBase || g.hunt) return false;
   const sp = playerById(room, playerId)?.table.find(item => item.card.uid === uid);
   if (!sp) return false;
   const success = fatCount === null ? feed(room, sp, 'red') : convertFat(room, sp, fatCount);
@@ -127,7 +140,30 @@ export function takeFood(room, playerId, uid, step, now, fatCount = null){
 
 export function adjustBase(room, delta, step, now){
   const g = room.game;
-  if (g.autoTurns && (g.phase !== PHASE.FEEDING || g.step !== step)) return;
+  if (g.autoTurns && (g.phase !== PHASE.FEEDING || g.step !== step || g.hunt)) return;
   setFoodBase(room, g.foodBase + delta);
-  if (g.autoTurns && !room.game.foodBase) nextTurn(room, now);
+  if (g.autoTurns && g.foodBase && !room.game.foodBase) advanceFeeding(room, now);
+}
+
+// Заявка на атаку, ответ владельца и пас применяются к одному шагу
+// общей очереди. Бросок задаётся до начала транзакции Firebase.
+export function playHunt(room, playerId, step, action, now, die){
+  const g = room.game;
+  if (!g.autoTurns || g.phase !== PHASE.FEEDING || g.step !== step) return false;
+  const player = playerById(room,playerId);
+  if (!player) return false;
+  if (action.kind !== 'pass' && (!Number.isInteger(die) || die < 1 || die > 6)) return false;
+  if (g.hunt){
+    if (g.hunt.ownerId !== playerId || !defend(room, action, now, die)) return false;
+  } else {
+    if (g.activePlayerId !== playerId || g.passed.includes(playerId)) return false;
+    if (action.kind === 'pass' && !g.foodBase){
+      g.passed.push(playerId);
+    } else if (action.kind !== 'attack' || !beginHunt(room,player,action,now,die)){
+      return false;
+    }
+  }
+  if (room.game.hunt) room.game.step++;
+  else advanceFeeding(room,now);
+  return true;
 }

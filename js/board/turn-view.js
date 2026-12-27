@@ -1,7 +1,9 @@
 import { getRoom, mutate } from './state.js';
 import { now } from '../storage/index.js';
-import { PHASE, isFull, playerById } from '../rules/evolution.js';
-import { ready, tick, transitionAt, takeFood, canEat } from '../rules/turns.js';
+import { PHASE, playerById } from '../rules/evolution.js';
+import { ready, tick, transitionAt, takeFood, hasMealAction } from '../rules/turns.js';
+import { canReceive } from '../rules/feeding.js';
+import { renderHunt } from './hunt-view.js';
 import { foodBadge } from './feeding-view.js';
 import { getFace } from '../data/deck.js';
 
@@ -82,7 +84,7 @@ function chooseMeal(room, me){
   const options = el('mealOptions');
   options.replaceChildren();
   me.table.forEach((sp, index) => {
-    if (isFull(room, sp)) return;
+    if (!canReceive(room,me,sp)) return;
     const button = document.createElement('button');
     const icons = sp.props.map(card => getFace(card).icon).join('');
     button.append('Вид ' + (index + 1) + ' ' + icons, foodBadge(sp, 'preview'));
@@ -108,10 +110,11 @@ export function renderTurns(room, me){
   const button = el('readyTurn');
   const pool = el('foodPool');
   button.hidden = !developing || !myTurn;
-  pool.hidden = !feeding;
+  pool.hidden = !feeding || !g.foodBase || !!g.hunt;
   el('rollTray').hidden = g.phase !== PHASE.FOOD_BASE;
   animatePhase(room);
   schedule(room, me);
+  renderHunt(room,me);
 
   if (developing){
     prompt.textContent = myTurn ? 'Ваш ход' : 'Ходит ' + active.name;
@@ -128,8 +131,10 @@ export function renderTurns(room, me){
     };
   }
   if (feeding){
-    const available = canEat(room, active);
-    prompt.textContent = !available ? 'Кормить некого' : myTurn ? 'Возьмите фишку' : 'Ходит ' + active.name;
+    const available = hasMealAction(room, active);
+    prompt.textContent = g.hunt ? 'Защищается ' + (playerById(room,g.hunt.ownerId)?.name || 'игрок')
+      : !available ? 'Кормить некого' : !myTurn ? 'Ходит ' + active.name
+      : !g.foodBase ? 'База пуста' : el('huntActions').hidden ? 'Возьмите фишку' : 'Ваш ход';
     detail.textContent = 'В базе ' + g.foodBase + ' из ' + g.diceTotal;
     pool.disabled = !myTurn || !available;
     pool.setAttribute('aria-label', 'Выбрать животное. В базе ' + g.foodBase);
@@ -143,7 +148,7 @@ export function renderTurns(room, me){
     }
     if (el('chooseMeal').open){
       el('chooseMeal').close();
-      if (myTurn && available) chooseMeal(room, me);
+      if (myTurn && available && !pool.hidden) chooseMeal(room, me);
     }
   } else {
     pool.replaceChildren();

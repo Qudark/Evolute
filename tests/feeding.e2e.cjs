@@ -63,6 +63,63 @@ async function turns(a,b){
   await shot('next');
 }
 
+async function hunt(a,b){
+  const shot = async (p,name) => {
+    if (process.env.EVO_SHOT) await p.screenshot({path:process.env.EVO_SHOT.replace('.png','-' + name + '.png')});
+  };
+  await a.evaluate(async () => {
+    const {mutate} = await import('./js/board/state.js');
+    const {buildDeck} = await import('./js/data/deck.js');
+    const {setPhase, setFoodBase} = await import('./js/rules/evolution.js');
+    await mutate(r => {
+      const deck = buildDeck();
+      const card = (typeId,face = 0) => ({
+        ...deck.splice(deck.findIndex(c => c.typeId === typeId),1)[0], face,
+      });
+      const [p,q] = r.players;
+      p.table = Array.from({length:3}, () => ({card:deck.pop(),props:[card('parasite_predator',1)]}));
+      q.table = [
+        {card:deck.pop(),props:[card('taildrop'),card('poisonous')]},
+        {card:deck.pop()}, {card:deck.pop()},
+      ];
+      p.hand = []; q.hand = []; r.deck = deck;
+      setPhase(r,2);
+      setFoodBase(r,1);
+      Object.assign(r.game,{activePlayerId:p.id, feedingFirstId:p.id, diceTotal:1, step:4});
+    });
+  });
+  const wait = (step, page) => page.waitForFunction(n => window.testRoomState().game.step === n,step);
+  await wait(4,b);
+  await a.tap('#huntButton');
+  await a.tap('#huntOptions button:enabled');
+  await shot(a,'targets');
+  await a.tap('#huntOptions button:enabled');
+  await b.waitForSelector('#huntDialog[open]');
+  await shot(b,'defense');
+  await b.locator('#huntOptions button').filter({hasText:'Отбрасывание хвоста'}).first().click();
+  await wait(6,a);
+  assert.equal(await a.textContent('#bankTotal'),'1');
+  await a.waitForSelector('.player-species .token.blue');
+  await b.click('#foodPool');
+  await b.locator('#mealOptions button').last().click();
+  await wait(7,a);
+  assert.equal(await a.textContent('#bankTotal'),'0');
+  await a.tap('#huntButton');
+  assert.ok(await a.locator('#huntOptions button').first().isDisabled());
+  await a.tap('#huntOptions button:enabled');
+  await a.locator('#huntOptions button').filter({hasText:'EvoB · вид 2'}).click();
+  await wait(8,b);
+  await shot(a,'result');
+  const state = await b.evaluate(async () => {
+    const {getRoom} = await import('./js/board/state.js');
+    const {players:[p,q],game:g} = getRoom();
+    return [p.table[0].blueFood,p.table[1].blueFood,q.table.length,q.discard.length,g.foodBase,g.phase];
+  });
+  assert.deepEqual(state,[1,2,2,2,0,2]);
+  await a.tap('#passHunt');
+  await b.waitForSelector('#turnChip[data-turn="2"]');
+}
+
 async function run(){
   const browser = await chromium.launch({ executablePath: process.env.EVO_BROWSER });
   const errors = [];
@@ -88,10 +145,17 @@ async function run(){
         await route.fulfill({contentType:'text/javascript', body:sdk.get(src)});
       });
       p.on('pageerror', e => errors.push(e.message));
+      p.on('console', msg => {
+        if (msg.type() === 'warning' && msg.text().includes('FIREBASE')) console.warn(msg.text().slice(0,450));
+      });
       p.on('requestfailed', req => console.warn(req.url().split('?')[0], req.failure().errorText));
       await p.goto(url, {waitUntil:'domcontentloaded', timeout:90000});
       console.log('Loaded', url);
       await p.waitForSelector('#rollFood', {state:'attached'});
+      // Playwright опрашивает синхронный предикат. Загружаем модуль заранее.
+      await p.evaluate(async () => {
+        window.testRoomState = (await import('./js/board/state.js')).getRoom;
+      });
       assert.equal(await p.evaluate(() => window.firebase?.apps.length), 1);
     }
     // Создаём только по свободному ключу, без перезаписи чужой комнаты.
@@ -116,6 +180,12 @@ async function run(){
     await a.click('#btnStart');
     await b.waitForSelector('#turnChip');
     await a.waitForSelector('#turnChip');
+    if (process.argv.includes('--hunt')){
+      await hunt(a,b);
+      assert.deepEqual(errors, []);
+      console.log('PASS predator, defense, empty base, meal and pass');
+      return;
+    }
     if (process.argv.includes('--turns')){
       await turns(a,b);
       assert.deepEqual(errors, []);
@@ -155,9 +225,8 @@ async function run(){
     await a.tap('#rollFood');
     await b.waitForFunction(() => Number(document.querySelector('#bankTotal').textContent) >= 3);
     const start = Number(await b.textContent('#bankTotal'));
-    const wait = (food, blue, fat, base) => b.waitForFunction(async expected => {
-      const {getRoom} = await import('./js/board/state.js');
-      const room = getRoom(), sp = room.players[0].table[0];
+    const wait = (food, blue, fat, base) => b.waitForFunction(expected => {
+      const room = window.testRoomState(), sp = room.players[0].table[0];
       return [sp.food, sp.blueFood, sp.fat, room.game.foodBase, room.foodCount]
         .every((value, i) => value === expected[i]);
     }, [food, blue, fat, base, base]);
@@ -198,9 +267,8 @@ async function run(){
     await Promise.all([a,b].map(p => p.click('.player-species .food-badge')));
     await Promise.all([a,b].map(p => p.click('#takeRed')));
     for (const p of [a,b]){
-      await p.waitForFunction(async () => {
-        const {getRoom} = await import('./js/board/state.js');
-        const r = getRoom();
+      await p.waitForFunction(() => {
+        const r = window.testRoomState();
         return r.game.foodBase === 0 && r.foodCount === 0 &&
           r.players.reduce((sum, player) => sum + player.table[0].food, 0) === 1;
       });

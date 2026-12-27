@@ -1,6 +1,6 @@
 import {
   ensureGame, isFed, isFull, isHibernating, normalizeSpecies,
-  rollFoodBase, setFoodBase,
+  getPropertyKey, rollFoodBase, setFoodBase,
 } from './evolution.js';
 
 // Бросок вычисляется до транзакции, чтобы повтор Firebase не менял кубики.
@@ -17,24 +17,45 @@ export function applyRoll(room, roll){
   });
 }
 
+export function canReceive(room, player, sp){
+  if (isFull(room,sp)) return false;
+  return !sp.props.some(c => {
+    if (getPropertyKey(c) !== 'symbiosis' || c.symbiont !== false) return false;
+    const partner = player?.table.find(s => s.card.uid === c.pairWith);
+    return partner && !isFed(room,partner);
+  });
+}
+
 // Одна полученная фишка. Синие приходят извне и базу не расходуют.
 // Возвращаем цвет реально положенной фишки или null, если места нет.
 export function feed(room, species, color){
   if (!species || (color !== 'red' && color !== 'blue')) return null;
   ensureGame(room);
   normalizeSpecies(species);
-  if (isFull(room, species)) return null;
+  const owner = room.players.find(p => p.table.includes(species));
+  if (!canReceive(room, owner, species)) return null;
   if (color === 'red'){
     if (!room.game.foodBase) return null;
     setFoodBase(room, room.game.foodBase - 1);
   }
-  if (isFed(room, species)){
+  const storeFat = isFed(room, species);
+  if (storeFat){
     species.fat++;
-    return 'yellow';
+  } else {
+    species.food++;
+    if (color === 'blue') species.blueFood++;
   }
-  species.food++;
-  if (color === 'blue') species.blueFood++;
-  return color;
+  if (owner && room.game.autoTurns){
+    for (const card of species.props){
+      if (getPropertyKey(card) !== 'cooperation' || room.game.cooperationUsed.includes(card.uid)) continue;
+      const partner = owner.table.find(s => s.card.uid === card.pairWith);
+      if (!partner || !canReceive(room,owner,partner)) continue;
+      // Обе копии карты имеют один uid. Отмечаем до рекурсивной передачи.
+      room.game.cooperationUsed.push(card.uid);
+      feed(room,partner,'blue');
+    }
+  }
+  return storeFat ? 'yellow' : color;
 }
 
 // Обмен не считается получением еды и не вызывает эффекты свойств.

@@ -54,7 +54,7 @@ function renderTurnStatus(room, me){
     return;
   }
   el.style.display = '';
-  const active = room.players.find(p => p.id === g.activePlayerId);
+  const active = room.players.find(p => p.id === (g.hunt?.ownerId ?? g.activePlayerId));
   const phaseTitle = g.autoTurns ? phaseNames[g.phase] : PHASES[g.phase]?.title;
   const rolling = g.autoTurns && g.phase === PHASE.FOOD_BASE;
   const isMyTurn = !rolling && !g.finished && !!active && active.id === me.id;
@@ -65,7 +65,8 @@ function renderTurnStatus(room, me){
   } else {
     const parts = [`Ход ${g.turn}`, `${PHASE_ROMAN[g.phase] || ''} ${phaseTitle}`];
     if (!g.autoTurns || g.phase === PHASE.FEEDING) parts.push(`раунд ${g.round}`);
-    if (active && !rolling) parts.push(isMyTurn ? 'ваш ход' : 'ходит ' + active.name);
+    if (active && g.hunt) parts.push(isMyTurn ? 'ваша защита' : 'защищается ' + active.name);
+    else if (active && !rolling) parts.push(isMyTurn ? 'ваш ход' : 'ходит ' + active.name);
     text = parts.join(' · ');
   }
   el.textContent = text;
@@ -73,7 +74,7 @@ function renderTurnStatus(room, me){
   el.dataset.turn = String(g.turn);
   el.dataset.phase = String(g.phase);
   el.dataset.round = String(g.round);
-  el.dataset.active = g.activePlayerId || '';
+  el.dataset.active = active?.id || '';
   el.classList.toggle('my-turn', isMyTurn);
 }
 

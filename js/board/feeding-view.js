@@ -3,7 +3,7 @@ import { PHASES } from '../data/phases.js';
 import { PHASE, foodNeed, fatCapacity, isFed, isFull, isHibernating, setPhase } from '../rules/evolution.js';
 import { takeFood } from '../rules/turns.js';
 import { now } from '../storage/index.js';
-import { applyRoll, prepareRoll, feed, convertFat, clearFood } from '../rules/feeding.js';
+import { applyRoll, prepareRoll, feed, convertFat, clearFood, canReceive } from '../rules/feeding.js';
 
 const byId = id => document.getElementById(id);
 let target = null;
@@ -32,6 +32,7 @@ export function foodBadge(sp, owner){
   badge.append('/' + need);
   if (capacity) token('yellow', sp.fat + '/' + capacity);
   if (isHibernating(room, sp)) badge.append(' 💤');
+  if (sp.poisoned) badge.append(' ☠');
   badge.title = (mine ? 'Кормить · ' : '') + 'Еда ' + sp.food + '/' + need +
     ' · красных ' + red + ', синих ' + sp.blueFood + ' · жир ' + sp.fat + '/' + capacity;
   if (badge.classList.contains('hungry')) badge.title += ' · Недокормлен в прошлом ходу';
@@ -55,7 +56,7 @@ function act(action){
   return mutate(room => {
     const player = room.players.find(p => p.id === playerId);
     const species = player?.table.find(sp => sp.card.uid === uid);
-    if (species) action(room, species);
+    if (species && !room.game.hunt) action(room, species);
   });
 }
 
@@ -95,7 +96,7 @@ export function renderFeeding(room, me){
   for (const id of ['bankTotal', 'foodCount', 'feedBank']) byId(id).textContent = g.foodBase;
   const phase = byId('phaseSelect');
   phase.hidden = byId('rollFood').hidden = g.autoTurns;
-  const manual = !g.autoTurns || g.phase === PHASE.FEEDING;
+  const manual = !g.autoTurns || (g.phase === PHASE.FEEDING && !g.hunt);
   byId('foodMinus').hidden = byId('foodPlus').hidden = !manual;
   const hint = byId('turnMenuHint');
   hint.hidden = !g.autoTurns;
@@ -112,8 +113,8 @@ export function renderFeeding(room, me){
   const idx = me.table.findIndex(sp => sp.card.uid === target.uid);
   if (me.id !== target.playerId || idx < 0) return dialog.close();
   const sp = me.table[idx];
-  const myMeal = g.phase === PHASE.FEEDING && g.activePlayerId === me.id;
-  byId('takeRed').hidden = g.autoTurns && (!myMeal || isFull(room, sp));
+  const myMeal = g.phase === PHASE.FEEDING && g.activePlayerId === me.id && !g.hunt && g.foodBase > 0;
+  byId('takeRed').hidden = g.autoTurns && (!myMeal || !canReceive(room,me,sp));
   const status = isHibernating(room, sp) ? 'Спячка' : isFull(room, sp) ? 'Сыт'
     : isFed(room, sp) ? 'Еда пойдёт в запас' : 'Голоден';
   byId('feedingTitle').textContent = 'Вид ' + (idx + 1) + ' · ' + status;
