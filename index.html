@@ -10,23 +10,24 @@
 <!-- Стили разбиты по экранам/блокам — порядок важен только
      для 01-tokens.css (переменные) и 12-animations.css (общие
      keyframes), которые нужны остальным файлам. -->
-<link rel="stylesheet" href="css/01-tokens.css?v=20261227a">
-<link rel="stylesheet" href="css/02-layout.css?v=20261227a">
-<link rel="stylesheet" href="css/03-home.css?v=20261227a">
-<link rel="stylesheet" href="css/04-lobby.css?v=20261227a">
-<link rel="stylesheet" href="css/05-catalog.css?v=20261227a">
-<link rel="stylesheet" href="css/06-phasebar.css?v=20261227a">
-<link rel="stylesheet" href="css/07-game-table.css?v=20261227a">
-<link rel="stylesheet" href="css/08-player-area.css?v=20261227a">
-<link rel="stylesheet" href="css/09-deck-discard.css?v=20261227a">
-<link rel="stylesheet" href="css/10-cards.css?v=20261227a">
-<link rel="stylesheet" href="css/11-misc.css?v=20261227a">
-<link rel="stylesheet" href="css/12-animations.css?v=20261227a">
-<link rel="stylesheet" href="css/13-hand.css?v=20261227a">
-<link rel="stylesheet" href="css/14-facepopup.css?v=20261227a">
-<link rel="stylesheet" href="css/15-species-popup.css?v=20261227a">
-<link rel="stylesheet" href="css/16-pairpopup.css?v=20261227a">
-<link rel="stylesheet" href="css/17-feeding.css?v=20261227a">
+<link rel="stylesheet" href="css/01-tokens.css?v=20261227b">
+<link rel="stylesheet" href="css/02-layout.css?v=20261227b">
+<link rel="stylesheet" href="css/03-home.css?v=20261227b">
+<link rel="stylesheet" href="css/04-lobby.css?v=20261227b">
+<link rel="stylesheet" href="css/05-catalog.css?v=20261227b">
+<link rel="stylesheet" href="css/06-phasebar.css?v=20261227b">
+<link rel="stylesheet" href="css/07-game-table.css?v=20261227b">
+<link rel="stylesheet" href="css/08-player-area.css?v=20261227b">
+<link rel="stylesheet" href="css/09-deck-discard.css?v=20261227b">
+<link rel="stylesheet" href="css/10-cards.css?v=20261227b">
+<link rel="stylesheet" href="css/11-misc.css?v=20261227b">
+<link rel="stylesheet" href="css/12-animations.css?v=20261227b">
+<link rel="stylesheet" href="css/13-hand.css?v=20261227b">
+<link rel="stylesheet" href="css/14-facepopup.css?v=20261227b">
+<link rel="stylesheet" href="css/15-species-popup.css?v=20261227b">
+<link rel="stylesheet" href="css/16-pairpopup.css?v=20261227b">
+<link rel="stylesheet" href="css/17-feeding.css?v=20261227b">
+<link rel="stylesheet" href="css/18-turns.css?v=20261227b">
 
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -122,6 +123,7 @@
             </div>
             <button id="rollFood">🎲 Бросить кубики</button>
             <span id="rollResult"></span>
+            <span id="turnMenuHint" hidden></span>
             <select id="phaseSelect" aria-label="Фаза хода"></select>
           </div>
         </div>
@@ -161,6 +163,7 @@
         <!-- Зона 2 — пустой стол: сброс слева, колода справа -->
         <div class="mid-zone">
           <div class="event-line"></div>
+          <div id="phaseCue" role="status"></div>
 
           <div class="discard-slot">
             <div class="discard-visual" id="discardPile" title="Перетащите карту сюда, чтобы сбросить её">
@@ -169,6 +172,13 @@
             <span class="mid-label">Сброс</span>
           </div>
 
+          <div id="turnCenter" hidden>
+            <div id="turnPrompt" aria-live="polite"></div>
+            <button id="readyTurn" hidden>Готов</button>
+            <div id="rollTray" hidden></div>
+            <button id="foodPool" hidden></button>
+            <div id="turnDetail"></div>
+          </div>
           <div class="deck-slot">
             <div class="deck-visual" id="drawPile"></div>
             <span class="mid-label" id="drawMeta"></span>
@@ -214,6 +224,10 @@
      board/species-popup.js. Не на весь экран, в отличие от facePopup
      выше — просто position:fixed, координаты выставляет JS. -->
 <div class="species-popup" id="speciesPopup"></div>
+<dialog id="chooseMeal" aria-label="Кого накормить">
+  <form method="dialog"><strong>Кого накормить?</strong><button aria-label="Закрыть">×</button></form>
+  <div id="mealOptions"></div>
+</dialog>
 <dialog id="feeding" aria-labelledby="feedingTitle">
   <form method="dialog"><strong id="feedingTitle">Питание</strong><button aria-label="Закрыть">×</button></form>
   <div id="feedStatus" aria-live="polite"></div>
@@ -235,6 +249,6 @@
   <div class="pair-popup-box"></div>
 </div>
 
-<script type="module" src="js/main.js?v=20261227a"></script>
+<script type="module" src="js/main.js?v=20261227b"></script>
 </body>
 </html>

@@ -1,6 +1,8 @@
 import { getRoom, mutate, myPlayer } from './state.js';
 import { PHASES } from '../data/phases.js';
-import { foodNeed, fatCapacity, isFed, isFull, isHibernating, setPhase } from '../rules/evolution.js';
+import { PHASE, foodNeed, fatCapacity, isFed, isFull, isHibernating, setPhase } from '../rules/evolution.js';
+import { takeFood } from '../rules/turns.js';
+import { now } from '../storage/index.js';
 import { applyRoll, prepareRoll, feed, convertFat, clearFood } from '../rules/feeding.js';
 
 const byId = id => document.getElementById(id);
@@ -11,6 +13,10 @@ export function foodBadge(sp, owner){
   const badge = document.createElement(mine ? 'button' : 'span');
   const room = getRoom();
   badge.className = 'food-badge';
+  if (sp.wasHungry && room.game.phase === PHASE.DEVELOPMENT){
+    badge.classList.add('hungry');
+    badge.append('⚠');
+  }
   badge.classList.toggle('fed', isFed(room, sp));
   const capacity = fatCapacity(sp);
   const red = sp.food - sp.blueFood;
@@ -28,6 +34,7 @@ export function foodBadge(sp, owner){
   if (isHibernating(room, sp)) badge.append(' 💤');
   badge.title = (mine ? 'Кормить · ' : '') + 'Еда ' + sp.food + '/' + need +
     ' · красных ' + red + ', синих ' + sp.blueFood + ' · жир ' + sp.fat + '/' + capacity;
+  if (badge.classList.contains('hungry')) badge.title += ' · Недокормлен в прошлом ходу';
   badge.setAttribute('aria-label', badge.title);
   if (mine){
     // Не запускать перетаскивание и долгое нажатие на вид.
@@ -52,22 +59,33 @@ function act(action){
   });
 }
 
+function meal(fatCount = null){
+  const g = getRoom().game;
+  if (!g.autoTurns){
+    return act((room, sp) => fatCount === null ? feed(room, sp, 'red') : convertFat(room, sp, fatCount));
+  }
+  if (!target) return;
+  const {playerId, uid} = target;
+  byId('feeding').close();
+  return mutate(room => takeFood(room, playerId, uid, g.step, now(), fatCount));
+}
+
 export function setupFeeding(){
   byId('rollFood').onclick = () => {
     const roll = prepareRoll(getRoom());
-    if (roll) mutate(room => applyRoll(room, roll));
+    if (roll) mutate(room => { if (!room.game.autoTurns) applyRoll(room, roll); });
   };
   byId('phaseSelect').onclick = e => e.stopPropagation();
   byId('phaseSelect').onchange = e => {
     const phase = Number(e.target.value);
-    mutate(room => setPhase(room, phase));
+    mutate(room => { if (!room.game.autoTurns) setPhase(room, phase); });
   };
   byId('feeding').onclose = () => { target = null; };
-  byId('takeRed').onclick = () => act((room, sp) => feed(room, sp, 'red'));
+  byId('takeRed').onclick = () => meal();
   byId('takeBlue').onclick = () => act((room, sp) => feed(room, sp, 'blue'));
   byId('useFat').onclick = () => {
     const count = Number(byId('fatAmount').value);
-    act((room, sp) => convertFat(room, sp, count));
+    meal(count);
   };
   byId('clearFood').onclick = () => act((room, sp) => clearFood(sp));
 }
@@ -76,9 +94,16 @@ export function renderFeeding(room, me){
   const g = room.game;
   for (const id of ['bankTotal', 'foodCount', 'feedBank']) byId(id).textContent = g.foodBase;
   const phase = byId('phaseSelect');
+  phase.hidden = byId('rollFood').hidden = g.autoTurns;
+  const manual = !g.autoTurns || g.phase === PHASE.FEEDING;
+  byId('foodMinus').hidden = byId('foodPlus').hidden = !manual;
+  const hint = byId('turnMenuHint');
+  hint.hidden = !g.autoTurns;
+  hint.textContent = manual ? 'Нажмите на фишки в центре стола и выберите вид.'
+    : 'База определяется автоматически после готовности всех игроков.';
   if (!phase.options.length) PHASES.forEach((p, i) => phase.add(new Option(p.title, i)));
   phase.value = g.phase;
-  byId('rollResult').textContent = g.dice.length
+  byId('rollResult').textContent = g.dice.length && manual
     ? 'Бросок ' + g.dice.join(' + ') + (g.diceBonus ? ' + ' + g.diceBonus : '') + ' = ' + g.diceTotal
     : '';
 
@@ -87,11 +112,13 @@ export function renderFeeding(room, me){
   const idx = me.table.findIndex(sp => sp.card.uid === target.uid);
   if (me.id !== target.playerId || idx < 0) return dialog.close();
   const sp = me.table[idx];
+  const myMeal = g.phase === PHASE.FEEDING && g.activePlayerId === me.id;
+  byId('takeRed').hidden = g.autoTurns && (!myMeal || isFull(room, sp));
   const status = isHibernating(room, sp) ? 'Спячка' : isFull(room, sp) ? 'Сыт'
     : isFed(room, sp) ? 'Еда пойдёт в запас' : 'Голоден';
   byId('feedingTitle').textContent = 'Вид ' + (idx + 1) + ' · ' + status;
   byId('feedStatus').replaceChildren(foodBadge(sp, 'preview'));
-  byId('fatExchange').hidden = !sp.fat;
+  byId('fatExchange').hidden = !sp.fat || (g.autoTurns && !myMeal);
   const amount = byId('fatAmount');
   if (amount.options.length !== sp.fat){
     const previous = Number(amount.value);

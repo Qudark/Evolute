@@ -16,7 +16,7 @@ export function renderPhaseTrack(room){
     const el = document.createElement('div');
     el.className = 'phase-pill' + (idx === currentPhase ? ' active' : '');
     el.innerHTML = `<div class="num">${ROMAN[idx]}</div><div class="txt"><strong>${ph.title}</strong></div>`;
-    el.addEventListener('click', () => mutate(r => { setPhase(r, idx); }));
+    if (!room.game.autoTurns) el.addEventListener('click', () => mutate(r => { setPhase(r, idx); }));
     track.appendChild(el);
   });
   document.getElementById('phaseDetail').innerHTML = PHASES[currentPhase].text;

@@ -29,6 +29,10 @@ export function init(){
 
 export function getMode(){ return mode; }
 
+export function now(){
+  return mode === 'firebase' ? Firebase.serverNow() : Date.now();
+}
+
 export async function getRoom(code){
   const key = roomKey(code);
   if (mode === 'firebase') return Firebase.getRoom(key);

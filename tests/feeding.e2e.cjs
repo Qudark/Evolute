@@ -3,6 +3,66 @@ const { chromium } = require('playwright-core');
 const assert = require('node:assert/strict');
 const url = process.env.EVO_URL || 'http://127.0.0.1:8765/';
 
+async function turns(a,b){
+  const pages = [a,b];
+  const phase = n => Promise.all(pages.map(p => p.waitForSelector('#turnChip[data-phase="' + n + '"]')));
+  const current = async () => await a.locator('#turnChip').evaluate(e => e.classList.contains('my-turn')) ? a : b;
+  const shot = async name => {
+    if (process.env.EVO_SHOT) await a.screenshot({path:process.env.EVO_SHOT.replace('.png','-' + name + '.png')});
+  };
+  await phase(0);
+  const first = await current();
+  for (const p of [first, first === a ? b : a]){
+    await p.waitForSelector('#readyTurn');
+    // У каждого заведомо хватит голодных животных на любой бросок.
+    await p.evaluate(async () => {
+      const {myPlayer} = await import('./js/board/state.js');
+      const {handleDrop} = await import('./js/board/drop-handlers.js');
+      const me = myPlayer();
+      for (const card of me.hand.slice(0,5)){
+        handleDrop({kind:'hand', uid:card.uid}, {type:'newspecies', playerId:me.id});
+      }
+    });
+    await p.waitForFunction(() => document.querySelectorAll('.player-species').length === 5);
+    if (p === a) await shot('development');
+    await p.click('#readyTurn');
+  }
+  await phase(1);
+  await a.waitForSelector('#rollTray span');
+  await shot('roll');
+  await phase(2);
+  const count = await a.locator('#foodPool i').count();
+  assert.ok(count >= 3 && count <= 8);
+  assert.equal(await b.locator('#foodPool i').count(), count);
+  console.log('Rolled', count);
+  await a.waitForTimeout(500);
+  await shot('pool');
+  let previous;
+  for (let n = count; n > 0; n--){
+    const active = await current();
+    assert.notEqual(active, previous);
+    previous = active;
+    assert.ok(await (active === a ? b : a).isDisabled('#foodPool'));
+    if (n === count - 1){
+      await active.click('.player-species .food-badge');
+      await active.click('#takeRed');
+    } else {
+      await active.click('#foodPool');
+      await active.click('#mealOptions button');
+    }
+    await Promise.all(pages.map(p => p.waitForFunction(left =>
+      document.querySelectorAll('#foodPool i').length === left, n - 1)));
+  }
+  await phase(0);
+  assert.notEqual(await current(), first);
+  for (const p of pages){
+    assert.equal(await p.getAttribute('#turnChip', 'data-turn'), '2');
+    assert.equal(await p.locator('.species .hungry').count(),10-count);
+    assert.equal(await p.textContent('#bankTotal'),'0');
+  }
+  await shot('next');
+}
+
 async function run(){
   const browser = await chromium.launch({ executablePath: process.env.EVO_BROWSER });
   const errors = [];
@@ -56,6 +116,17 @@ async function run(){
     await a.click('#btnStart');
     await b.waitForSelector('#turnChip');
     await a.waitForSelector('#turnChip');
+    if (process.argv.includes('--turns')){
+      await turns(a,b);
+      assert.deepEqual(errors, []);
+      console.log('PASS Firebase, mobile, evolution, roll, round-robin feeding, next turn');
+      return;
+    }
+    // Совместимость с комнатами этапа 1, где игроки сами меняют фазу.
+    await a.evaluate(async () => {
+      const {mutate} = await import('./js/board/state.js');
+      await mutate(r => { delete r.game.autoTurns; });
+    });
     await a.evaluate(async () => {
       const {myPlayer} = await import('./js/board/state.js');
       const {handleDrop} = await import('./js/board/drop-handlers.js');

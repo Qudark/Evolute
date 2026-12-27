@@ -14,6 +14,8 @@ import { renderDeck } from './deck-view.js';
 import { renderHand } from './hand-view.js';
 import { handleDrop } from './drop-handlers.js';
 import { renderFeeding } from './feeding-view.js';
+import { renderTurns, phaseNames } from './turn-view.js';
+import { PHASE } from '../rules/evolution.js';
 
 export function render(){
   const room = getRoom();
@@ -42,9 +44,7 @@ export function render(){
 
 const PHASE_ROMAN = ['I', 'II', 'III', 'IV'];
 
-/* Короткая строка состояния партии в верхней панели: ход, фаза,
-   раунд и чей сейчас шаг. Пока это только индикатор модели
-   (этап 0); само переключение ходов появится на следующих этапах. */
+/* Короткая строка состояния партии в верхней панели. */
 function renderTurnStatus(room, me){
   const el = document.getElementById('turnChip');
   if (!el) return;
@@ -55,16 +55,17 @@ function renderTurnStatus(room, me){
   }
   el.style.display = '';
   const active = room.players.find(p => p.id === g.activePlayerId);
-  const phaseTitle = (PHASES[g.phase] && PHASES[g.phase].title) || '';
-  const isMyTurn = !g.finished && !!active && active.id === me.id;
+  const phaseTitle = g.autoTurns ? phaseNames[g.phase] : PHASES[g.phase]?.title;
+  const rolling = g.autoTurns && g.phase === PHASE.FOOD_BASE;
+  const isMyTurn = !rolling && !g.finished && !!active && active.id === me.id;
 
   let text;
   if (g.finished){
     text = 'Партия завершена';
   } else {
     const parts = [`Ход ${g.turn}`, `${PHASE_ROMAN[g.phase] || ''} ${phaseTitle}`];
-    parts.push(`раунд ${g.round}`);
-    if (active) parts.push(isMyTurn ? 'ваш ход' : 'ходит ' + active.name);
+    if (!g.autoTurns || g.phase === PHASE.FEEDING) parts.push(`раунд ${g.round}`);
+    if (active && !rolling) parts.push(isMyTurn ? 'ваш ход' : 'ходит ' + active.name);
     text = parts.join(' · ');
   }
   el.textContent = text;
@@ -87,6 +88,7 @@ export function renderGame(){
 
   renderPhaseTrack(room);
   renderTurnStatus(room, me);
+  renderTurns(room, me);
   renderSyncTag(room);
 
   const session = getSession();

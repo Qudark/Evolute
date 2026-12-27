@@ -6,12 +6,18 @@
 import { FIREBASE_CONFIG } from '../config.js';
 
 let db = null;
+let serverOffset = 0;
+
+export function serverNow(){
+  return Date.now() + serverOffset;
+}
 
 export function tryInit(){
   if (!FIREBASE_CONFIG.apiKey || !window.firebase) return false;
   try {
     firebase.initializeApp(FIREBASE_CONFIG);
     db = firebase.database();
+    db.ref('.info/serverTimeOffset').on('value', snap => { serverOffset = snap.val() || 0; });
     return true;
   } catch(e){
     console.warn('Firebase init failed, falling back', e);

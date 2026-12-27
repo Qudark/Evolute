@@ -371,6 +371,10 @@ export function defaultGameState(room){
   const first = players[0]?.id ?? null;
   return {
     mode: GAME_MODE.BASE,
+    autoTurns: false,
+    step: 0,
+    phaseStartedAt: 0,
+    feedingFirstId: null,
     turn: 1,
     phase: PHASE.DEVELOPMENT,
     round: 1,
@@ -409,6 +413,10 @@ export function normalizeRoom(room){
 
   room.game = {
     mode: g.mode === GAME_MODE.CATACLYSM ? GAME_MODE.CATACLYSM : GAME_MODE.BASE,
+    autoTurns: g.autoTurns === true,
+    step: nonNegInt(g.step),
+    phaseStartedAt: nonNegInt(g.phaseStartedAt),
+    feedingFirstId: playerById(room, g.feedingFirstId)?.id ?? null,
     turn: positiveInt(g.turn, 1),
     phase: clampPhase(rawPhase),
     round: positiveInt(g.round, 1),

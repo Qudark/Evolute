@@ -6,6 +6,8 @@ import { buildDeck, shuffle } from '../data/deck.js';
 import { getSession } from '../session.js';
 import { mutate } from './state.js';
 import { initGameState, addLogEntry } from '../rules/evolution.js';
+import { startTurns } from '../rules/turns.js';
+import { now } from '../storage/index.js';
 
 const HAND_SIZE = 6;
 
@@ -49,19 +51,23 @@ export function renderLobby(room){
 }
 
 export function startGame(){
+  const seed = Math.random();
+  const deck = shuffle(buildDeck());
   mutate(r => {
-    const deck = shuffle(buildDeck());
+    if (r.status !== 'lobby' || r.players.length < 2) return;
+    const cards = deck.slice();
     r.players.forEach(p => {
       p.hand = []; p.table = []; p.discard = [];
       for (let i = 0; i < HAND_SIZE; i++){
-        const c = deck.pop();
+        const c = cards.pop();
         if (c) p.hand.push(c);
       }
     });
-    r.deck = deck;
+    r.deck = cards;
     r.status = 'playing';
-    const game = initGameState(r);
-    const first = r.players.find(p => p.id === game.firstPlayerId);
+    initGameState(r);
+    startTurns(r, now(), () => seed);
+    const first = r.players.find(p => p.id === r.game.firstPlayerId);
     addLogEntry(r, 'Игра началась. Первый игрок: ' + (first ? first.name : '—'));
   });
 }
