@@ -387,3 +387,10 @@
 /* Прокрутка игрового поля без системных полос. */
 #boardBlock * { scrollbar-width: none; }
 #boardBlock *::-webkit-scrollbar { display: none; }
+
+#syncError {
+  background: #532921;
+  color: #fff0e3;
+  padding: 6px 10px;
+  font-size: 13px;
+}

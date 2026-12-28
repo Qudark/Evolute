@@ -30,23 +30,22 @@ export async function getRoom(key){
   return snap.exists() ? snap.val() : null;
 }
 
-export async function saveRoom(key, room){
-  await db.ref(key).set(room);
-  return true;
+export async function createRoom(key, room){
+  const result = await db.ref(key).transaction(current => current === null ? room : undefined, null, false);
+  return result.committed;
 }
 
-/* Атомарное чтение-изменение-запись через транзакцию RTDB.
-   Если комната уже удалена или транзакция прервана — возвращаем null. */
 export async function updateRoom(key, mutatorFn){
-  let aborted = false;
   const result = await db.ref(key).transaction(current => {
-    if (!current){ aborted = true; return; } // undefined прерывает транзакцию
-    mutatorFn(current);
+    // При холодном кеше Firebase сначала может передать null.
+    // Возвращаем его для сверки с сервером и повтора на актуальных данных.
+    if (!current) return null;
+    if (mutatorFn(current) === false) return;
+    current.revision = (current.revision || 0) + 1;
     current.updatedAt = Date.now();
     return current;
   }, null, false);
-  if (aborted || !result || !result.committed) return null;
-  return result.snapshot.exists() ? result.snapshot.val() : null;
+  return result.snapshot.val();
 }
 
 export function subscribe(key, onChange){

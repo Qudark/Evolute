@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="css/04-lobby.css?v=20261228a">
 <link rel="stylesheet" href="css/05-catalog.css?v=20261228a">
 <link rel="stylesheet" href="css/06-phasebar.css?v=20261228a">
-<link rel="stylesheet" href="css/07-game-table.css?v=20261228a">
+<link rel="stylesheet" href="css/07-game-table.css?v=20261228b">
 <link rel="stylesheet" href="css/08-player-area.css?v=20261228a">
 <link rel="stylesheet" href="css/09-deck-discard.css?v=20261228a">
 <link rel="stylesheet" href="css/10-cards.css?v=20261228a">
@@ -31,6 +31,7 @@
 <link rel="stylesheet" href="css/19-hunt.css?v=20261228a">
 <link rel="stylesheet" href="css/20-powers.css?v=20261228a">
 <link rel="stylesheet" href="css/21-endgame.css?v=20261228a">
+<link rel="stylesheet" href="css/22-compact.css?v=20261228b">
 
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -65,7 +66,7 @@
       <div class="home-card">
         <h3>Присоединиться</h3>
         <p>Введите код, который вам прислал создатель игры, и своё имя.</p>
-        <div class="field"><label>Код комнаты</label><input id="joinCode" maxlength="4" placeholder="ABCD" style="text-transform:uppercase;letter-spacing:3px;"></div>
+        <div class="field"><label>Код комнаты</label><input id="joinCode" maxlength="16" placeholder="ABCD" style="text-transform:uppercase;letter-spacing:3px;"></div>
         <div class="field"><label>Ваше имя</label><input id="joinName" maxlength="18" placeholder="Например, Игрок 2"></div>
         <button class="btn secondary" id="btnJoin">Войти в комнату</button>
         <div class="errmsg" id="joinErr"></div>
@@ -91,6 +92,7 @@
 
   <!-- ===================== GAME (lobby + board) ===================== -->
   <div class="view" id="view-game">
+    <div id="syncError" role="alert" hidden></div>
 
     <div id="lobbyBlock">
       <div class="lobby-code">
@@ -279,6 +281,6 @@
   <div class="pair-popup-box"></div>
 </div>
 
-<script type="module" src="js/main.js?v=20261228a"></script>
+<script type="module" src="js/main.js?v=20261228b"></script>
 </body>
 </html>

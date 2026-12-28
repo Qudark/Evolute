@@ -13,7 +13,7 @@ const HAND_SIZE = 6;
 
 export function renderLobby(room){
   const session = getSession();
-  document.getElementById('lobbyCodeBig').textContent = room.code.split('').join(' ');
+  document.getElementById('lobbyCodeBig').textContent = room.code;
 
   const list = document.getElementById('lobbyPlayers');
   list.innerHTML = '';

@@ -39,14 +39,16 @@ export function fitCardsToZone(zoneEl){
   // У соперника имя внутри слота занимает место до начала ряда.
   // В карусели фиксированное имя уже исключено из высоты opponentScroll.
   const rows = zoneEl.id === 'playerTable' ? [zoneEl] : zoneEl.querySelectorAll('.opponent-table');
+  const zoneTop = zoneEl.getBoundingClientRect().top;
+  const height = zoneEl.clientHeight;
   let available = Infinity;
   for (const row of rows){
     const style = getComputedStyle(row);
     const padding = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
-    const before = row === zoneEl ? 0 : row.getBoundingClientRect().top - zoneEl.getBoundingClientRect().top + zoneEl.scrollTop;
+    const before = row === zoneEl ? 0 : row.getBoundingClientRect().top - zoneTop + zoneEl.scrollTop;
     for (const card of row.querySelectorAll('.species .minicard')){
       const reserve = card.closest('.species').offsetHeight - card.offsetHeight;
-      available = Math.min(available, zoneEl.clientHeight - before - padding - reserve);
+      available = Math.min(available, height - before - padding - reserve);
     }
   }
   if (!Number.isFinite(available)) return;
@@ -54,6 +56,7 @@ export function fitCardsToZone(zoneEl){
   const h = Math.max(MIN_CARD_H, Math.min(MAX_CARD_H, available));
   const w = Math.round(h * CARD_ASPECT);
 
+  if (zoneEl.style.getPropertyValue('--card-h') === h + 'px') return;
   zoneEl.style.setProperty('--card-h', h + 'px');
   zoneEl.style.setProperty('--card-w', w + 'px');
 }

@@ -1,6 +1,7 @@
 // Запускать явно. Нужны playwright-core, Chromium и доступ к Firebase.
 const { chromium } = require('playwright-core');
 const assert = require('node:assert/strict');
+const emulator = process.env.EVO_EMULATOR_PORT;
 const url = process.env.EVO_URL || 'http://127.0.0.1:8765/';
 
 async function turns(a,b){
@@ -287,10 +288,28 @@ async function run(){
     const sdk = new Map();
     for (const p of [a,b]){
       p.setDefaultTimeout(35000);
+      if (emulator) {
+        assert.ok(/^\d+$/.test(emulator) && +emulator > 0 && +emulator < 65536);
+        await p.route('**/js/config.js*', route => route.fulfill({
+          contentType:'text/javascript',
+          body:"export const FIREBASE_CONFIG={projectId:'demo-evolute',apiKey:'demo',databaseURL:'https://demo-evolute.firebaseio.com'};",
+        }));
+        await p.route('**/js/storage/backend-firebase.js*', async route => {
+          const source = await (await route.fetch()).text();
+          const init = 'db = firebase.database();';
+          assert.ok(source.includes(init));
+          await route.fulfill({contentType:'text/javascript',
+            body:source.replace(init, init + " db.useEmulator('127.0.0.1'," + Number(emulator) + ");")});
+        });
+      }
       await p.route('https://fonts.googleapis.com/**', route => route.fulfill({contentType:'text/css',body:''}));
       await p.route('https://telegram.org/js/**', route => route.fulfill({contentType:'text/javascript',body:''}));
       await p.route('https://www.gstatic.com/firebasejs/**', async route => {
         const src = route.request().url();
+        if (process.env.EVO_SDK_DIR) {
+          const path = require('node:path');
+          return route.fulfill({path:path.join(process.env.EVO_SDK_DIR, path.basename(new URL(src).pathname))});
+        }
         for (let i = 0; i < 3 && !sdk.has(src); i++){
           try {
             const response = await route.fetch({timeout:18000});
@@ -300,7 +319,7 @@ async function run(){
         if (!sdk.has(src)) return route.continue();
         await route.fulfill({contentType:'text/javascript', body:sdk.get(src)});
       });
-      p.on('pageerror', e => errors.push(e.message));
+      p.on('pageerror', e => errors.push(e.stack || e.message));
       p.on('console', msg => {
         if (msg.type() === 'warning' && msg.text().includes('FIREBASE')) console.warn(msg.text().slice(0,450));
       });
@@ -313,6 +332,37 @@ async function run(){
         window.testRoomState = (await import('./js/board/state.js')).getRoom;
       });
       assert.equal(await p.evaluate(() => window.firebase?.apps.length), 1);
+    }
+    if (process.argv.includes('--race')){
+      assert.ok(emulator, 'Для проверки гонок нужен локальный эмулятор');
+      for (let i = 0; i < 100; i++){
+        const maxPlayers = i % 2 ? 2 : 3;
+        const code = await a.evaluate(async limit => {
+          const storage = await import('./js/storage/index.js');
+          const {genCode} = await import('./js/lobby/codegen.js');
+          const code = genCode();
+          const room = {code, maxPlayers:limit, status:'lobby', players:[{name:'Host', id:'host'}]};
+          if (!await storage.createRoom(code,room) || await storage.createRoom(code,room)){
+            throw Error('Коллизия кода комнаты');
+          }
+          return code;
+        },maxPlayers);
+        const joined = await Promise.all([a,b].map((page,index) => page.evaluate(async args => {
+          const {onJoin} = await import('./js/lobby/actions.js');
+          return new Promise(resolve => onJoin({...args,
+            onSuccess:() => resolve(args.name), onError:() => resolve(null)}));
+        },{code,name:'Guest' + index})));
+        const names = await a.evaluate(async code => {
+          const storage = await import('./js/storage/index.js');
+          const room = await storage.getRoom(code);
+          return room.players.map(p => p.name);
+        },code);
+        assert.equal(names.length,maxPlayers);
+        assert.deepEqual(names.sort(), ['Host', ...joined.filter(Boolean)].sort());
+      }
+      assert.deepEqual(errors, []);
+      console.log('PASS 100 concurrent joins and code collisions');
+      return;
     }
     // Создаём только по свободному ключу, без перезаписи чужой комнаты.
     testRoom = await a.evaluate(async () => {

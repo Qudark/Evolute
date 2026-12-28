@@ -9,6 +9,7 @@ import { enableTableGestures } from './table-gestures.js';
 
 export function renderPlayerTable(me){
   const container = document.getElementById('playerTable');
+  const left = container.dataset.zonePlayer === me.id ? container.scrollLeft : 0;
   container.innerHTML = '';
   markDropzone(container, { zoneType: 'newspecies', zonePlayer: me.id });
   enableTableGestures(container);
@@ -26,4 +27,5 @@ export function renderPlayerTable(me){
 
   fitCardsToZone(container);
   alignScrollableRow(container);
+  if (left) container.scrollLeft = left;
 }

@@ -8,12 +8,8 @@ export function isAvailable(){
 }
 
 export async function getRoom(key){
-  try {
-    const res = await window.storage.get(key, true);
-    return res ? JSON.parse(res.value) : null;
-  } catch(e){
-    return null;
-  }
+  const res = await window.storage.get(key, true);
+  return res ? JSON.parse(res.value) : null;
 }
 
 export async function saveRoom(key, room){

@@ -13,50 +13,58 @@ function newPlayer(id, name){
 export async function onCreate({ name, maxPlayers, onError, onSuccess }){
   if (!name){ onError('Введите имя.'); return; }
 
-  const code = genCode();
   const playerId = genId();
-  const room = {
-    code, maxPlayers, status: 'lobby',
-    players: [newPlayer(playerId, name)],
-    deck: [], foodCount: 0, phase: 0, createdAt: Date.now(),
-  };
-  const ok = await Storage.saveRoom(code, room);
-  if (!ok){ onError('Не удалось создать комнату, попробуйте ещё раз.'); return; }
-
-  setSession({ code, playerId, name });
-  onSuccess(room);
-}
-
-export async function onJoin({ code, name, onError, onSuccess }){
-  if (!code || code.length !== 4){ onError('Введите 4-значный код комнаты.'); return; }
-  if (!name){ onError('Введите имя.'); return; }
-
-  const room = await Storage.getRoom(code);
-  if (!room){ onError('Комната с таким кодом не найдена.'); return; }
-
-  const existing = room.players.find(p => p.name.toLowerCase() === name.toLowerCase());
-  if (existing){
-    // После старта партии под существующим именем пускаем только тот
-    // же браузер, где игрок создавал комнату или входил в лобби
-    // (playerId сохранён в localStorage). Иначе кто угодно, зная код
-    // комнаты и имя, мог бы занять чужое место и получить чужую руку.
-    const sameBrowser = getSavedPlayerId(code, name) === existing.id;
-    if (room.status !== 'lobby' && !sameBrowser){
-      onError('Это имя уже занято в игре. Продолжить партию под ним можно только из того браузера, где вы её начинали.');
-      return;
+  for (let attempt = 0; attempt < 5; attempt++){
+    const code = genCode();
+    const room = {
+      code, maxPlayers, status: 'lobby',
+      players: [newPlayer(playerId, name)],
+      deck: [], foodCount: 0, phase: 0, createdAt: Date.now(),
+    };
+    try {
+      if (!await Storage.createRoom(code, room)) continue;
+    } catch {
+      break;
     }
-    setSession({ code, playerId: existing.id, name: existing.name || name });
+    setSession({ code, playerId, name });
     onSuccess(room);
     return;
   }
-  if (room.status !== 'lobby'){ onError('Игра уже началась, подключиться новым игроком нельзя.'); return; }
-  if (room.players.length >= room.maxPlayers){ onError('Комната заполнена.'); return; }
+  onError('Не удалось создать комнату, попробуйте ещё раз.');
+}
 
+export async function onJoin({ code, name, onError, onSuccess }){
+  code = (code || '').replace(/\s/g, '').toUpperCase();
+  if (code.length !== 4) return onError('Введите код комнаты из четырёх символов.');
+  if (!name) return onError('Введите имя.');
   const playerId = genId();
-  room.players.push(newPlayer(playerId, name));
-  const ok = await Storage.saveRoom(code, room);
-  if (!ok){ onError('Не удалось подключиться, попробуйте ещё раз.'); return; }
-
-  setSession({ code, playerId, name });
+  const sameName = p => p.name.toLowerCase() === name.toLowerCase();
+  let room;
+  try {
+    // Повторяем только идемпотентный вход. У KV нет транзакций между устройствами.
+    for (let attempt = 0; attempt < 3; attempt++){
+      room = await Storage.updateRoom(code, current => {
+        if (current.status !== 'lobby' || current.players.length >= current.maxPlayers ||
+            current.players.some(sameName)) return false;
+        current.players.push(newPlayer(playerId, name));
+      });
+      if (Storage.getMode() !== 'claude' || !room?.players.some(p => p.id === playerId)) break;
+      room = await Storage.getRoom(code);
+      if (!room || room.players.some(sameName)) break;
+    }
+  } catch {
+    return onError('Не удалось подключиться, попробуйте ещё раз.');
+  }
+  if (!room) return onError('Комната с таким кодом не найдена.');
+  const existing = room.players.find(sameName);
+  if (!existing){
+    if (room.status !== 'lobby') return onError('Игра уже началась, подключиться новым игроком нельзя.');
+    if (room.players.length >= room.maxPlayers) return onError('Комната заполнена.');
+    return onError('Не удалось подтвердить вход, попробуйте ещё раз.');
+  }
+  if (existing.id !== playerId && room.status !== 'lobby' && getSavedPlayerId(code, name) !== existing.id){
+    return onError('Это имя уже занято в игре. Продолжить партию под ним можно только из того браузера, где вы её начинали.');
+  }
+  setSession({ code, playerId: existing.id, name: existing.name });
   onSuccess(room);
 }

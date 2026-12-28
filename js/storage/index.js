@@ -40,12 +40,28 @@ export async function getRoom(code){
   return Local.getRoom(key);
 }
 
-export async function saveRoom(code, room){
+function serialize(code, task){
+  if (mode === 'claude' && navigator.locks) {
+    return navigator.locks.request(roomKey(code), task);
+  }
+  return enqueueUpdate(task);
+}
+
+async function saveRoom(code, room){
+  room.revision = (room.revision || 0) + 1;
+  room.updatedAt = Math.max(Date.now(), (room.updatedAt || 0) + 1);
+  const backend = mode === 'claude' ? ClaudeKV : Local;
+  if (!await backend.saveRoom(roomKey(code), room)) throw Error('Room write failed');
+}
+
+export function createRoom(code, room){
   room.updatedAt = Date.now();
-  const key = roomKey(code);
-  if (mode === 'firebase') return Firebase.saveRoom(key, room);
-  if (mode === 'claude') return ClaudeKV.saveRoom(key, room);
-  return Local.saveRoom(key, room);
+  if (mode === 'firebase') return Firebase.createRoom(roomKey(code), room);
+  return serialize(code, async () => {
+    if (await getRoom(code)) return false;
+    await saveRoom(code, room);
+    return true;
+  });
 }
 
 /* Очередь мутаций внутри вкладки: даже если пользователь дважды
@@ -58,36 +74,36 @@ function enqueueUpdate(task){
   return run;
 }
 
-/* Читает свежую копию, применяет мутатор, сохраняет.
-   На Firebase — атомарная транзакция RTDB (защищает и от гонки
-   между разными вкладками/устройствами). На «claude»/«local»
-   остаётся read-modify-write, но последовательный в рамках вкладки. */
 export function updateRoom(code, mutatorFn){
-  return enqueueUpdate(async () => {
-    if (mode === 'firebase') return Firebase.updateRoom(roomKey(code), mutatorFn);
+  if (mode === 'firebase') {
+    return enqueueUpdate(() => Firebase.updateRoom(roomKey(code), mutatorFn));
+  }
+  return serialize(code, async () => {
     const room = await getRoom(code);
     if (!room) return null;
-    mutatorFn(room);
-    await saveRoom(code, room);
+    if (mutatorFn(room) !== false) await saveRoom(code, room);
     return room;
   });
 }
 
-/* Подписка на изменения комнаты.
-   Firebase — настоящий realtime (мгновенно).
-   Claude/local — обычный опрос раз в 2.5 сек.
-   Возвращает функцию отписки. */
 export function subscribe(code, onChange){
-  if (mode === 'firebase'){
-    return Firebase.subscribe(roomKey(code), onChange);
-  }
+  if (mode === 'firebase') return Firebase.subscribe(roomKey(code), onChange);
   let lastTs = 0;
-  const timer = setInterval(async () => {
-    const room = await getRoom(code);
-    if (room && room.updatedAt !== lastTs){
-      lastTs = room.updatedAt;
-      onChange(room);
+  let stopped = false;
+  let timer;
+  async function poll(){
+    try {
+      const room = await getRoom(code);
+      if (!stopped && room && room.updatedAt !== lastTs){
+        lastTs = room.updatedAt;
+        onChange(room);
+      }
+    } catch (error) {
+      console.warn('Room refresh failed', error);
+    } finally {
+      if (!stopped) timer = setTimeout(poll, POLL_INTERVAL_MS);
     }
-  }, POLL_INTERVAL_MS);
-  return () => clearInterval(timer);
+  }
+  timer = setTimeout(poll, POLL_INTERVAL_MS);
+  return () => { stopped = true; clearTimeout(timer); };
 }

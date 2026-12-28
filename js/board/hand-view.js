@@ -157,7 +157,7 @@ function attachGesture(card, idx, allCards, handleDropCb, restY, liftedY){
         const zone = zoneUnder(ev.clientX, ev.clientY, ghost);
         const liftedCard = allCards[selIdx];
         const payload = { kind: 'hand', uid: liftedCard.dataset.uid, typeId: liftedCard.dataset.typeId };
-        if (zone && handleDropCb) handleDropCb(payload, zoneToPayload(zone));
+        if (ev.type !== 'pointercancel' && zone && handleDropCb) handleDropCb(payload, zoneToPayload(zone));
         removeGhost(ghost);
         liftedCard.style.visibility = '';
       }
@@ -172,8 +172,13 @@ function attachGesture(card, idx, allCards, handleDropCb, restY, liftedY){
   });
 }
 
+let previousHand;
+
 export function renderHand(hand, handleDropCb){
   const strip = document.getElementById('handRow');
+  const key = JSON.stringify([hand, strip.clientWidth, strip.clientHeight, innerWidth, innerHeight]);
+  if (key === previousHand) return;
+  previousHand = key;
   markDropzone(strip, { zoneType: 'hand' });
   strip.innerHTML = '';
 

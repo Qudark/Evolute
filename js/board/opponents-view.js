@@ -25,6 +25,10 @@ let currentOppIdx = 0;
 let lastOpponents = [];
 
 export function renderOpponents(opponents){
+  const positions = new Map();
+  document.querySelectorAll('#opponentCarousel .opponent-table').forEach(row => {
+    positions.set(row.dataset.zonePlayer, row.scrollLeft);
+  });
   lastOpponents = opponents;
   const carousel = document.getElementById('opponentCarousel');
   carousel.innerHTML = '';
@@ -75,6 +79,10 @@ export function renderOpponents(opponents){
   // этого зависит, центрировать его или прижимать к левому краю
   // (см. комментарий в fit-cards.js).
   tableRows.forEach(alignScrollableRow);
+  for (const row of tableRows){
+    const left = positions.get(row.dataset.zonePlayer);
+    if (left) row.scrollLeft = left;
+  }
 }
 
 export function updateCarousel(total, animateName){

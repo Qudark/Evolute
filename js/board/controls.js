@@ -25,10 +25,11 @@ export function setupControls(){
   setupFeeding();
   setupFoodSelection();
   document.getElementById('oppArrowLeft').addEventListener('click', () => {
-    if (Opponents.arrowLeft()) renderGame();
+    if (Opponents.arrowLeft()) Opponents.updateCarousel(currentOpponents().length, true);
   });
   document.getElementById('oppArrowRight').addEventListener('click', () => {
-    if (Opponents.arrowRight(currentOpponents().length)) renderGame();
+    const total = currentOpponents().length;
+    if (Opponents.arrowRight(total)) Opponents.updateCarousel(total, true);
   });
 
   document.getElementById('menuDots').addEventListener('click', (e) => {

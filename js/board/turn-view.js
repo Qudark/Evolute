@@ -63,7 +63,9 @@ function animatePhase(room){
   tray.replaceChildren(...dice);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   function draw(){
-    const ms = now() - g.phaseStartedAt;
+    // При разнице оценок серверного времени первый кадр может прийти
+    // раньше phaseStartedAt. Отрицательный остаток не является индексом.
+    const ms = Math.max(0, now() - g.phaseStartedAt);
     const rolling = ms < 3000 && !reduced;
     dice.forEach((die, i) => {
       die.classList.toggle('rolling', rolling);

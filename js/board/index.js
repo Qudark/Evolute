@@ -7,7 +7,7 @@
 import * as Storage from '../storage/index.js';
 import * as Drag from '../drag/index.js';
 import { getSession } from '../session.js';
-import { setRoom, setRenderCallback } from './state.js';
+import { acceptSnapshot, setRoom, setRenderCallback } from './state.js';
 import { render } from './render.js';
 import { setupControls } from './controls.js';
 import { reset as resetAppearTracker } from './appear-tracker.js';
@@ -20,13 +20,13 @@ let pendingFresh = null; // { code, room } — обновление, прише�
 function applyFresh(code, freshRoom){
   const session = getSession();
   if (!session || session.code !== code) return; // пришло из старой комнаты
-  setRoom(freshRoom);
-  render();
+  if (acceptSnapshot(freshRoom)) render();
 }
 
 export function enter(initialRoom){
   resetAppearTracker(); // новая партия — карты снова "появляются" красиво
   pendingFresh = null;
+  document.getElementById('syncError').hidden = true;
   setRoom(initialRoom);
   setRenderCallback(render);
 

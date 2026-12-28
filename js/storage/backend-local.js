@@ -6,7 +6,7 @@
 const rooms = {};
 
 export async function getRoom(key){
-  return rooms[key] || null;
+  return rooms[key] ? structuredClone(rooms[key]) : null;
 }
 
 export async function saveRoom(key, room){

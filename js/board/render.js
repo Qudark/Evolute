@@ -23,9 +23,8 @@ export function render(){
   const room = getRoom();
   if (!room) return;
 
-  renderSyncTag(room);
-
   if (room.status === 'lobby'){
+    renderSyncTag(room);
     document.getElementById('lobbyBlock').style.display = 'block';
     document.getElementById('boardBlock').style.display = 'none';
     renderLobby(room);
@@ -82,6 +81,8 @@ function renderTurnStatus(room, me){
   el.classList.toggle('my-turn', isMyTurn);
 }
 
+let previousBoard;
+
 export function renderGame(){
   const room = getRoom();
   const me = myPlayer();
@@ -98,9 +99,18 @@ export function renderGame(){
 
   const session = getSession();
   const opponents = room.players.filter(p => p.id !== session.playerId);
-  renderOpponents(opponents);
+  // Карточки зависят от состава стола и использованных свойств.
+  // Изменение очереди или счётчика готовности само по себе их не меняет.
+  const g = room.game;
+  const boardKey = JSON.stringify([room.code, me.id, g.turn, g.phase, g.finished,
+    g.autoTurns, g.stomped, g.interactionUsed, g.cooperationUsed,
+    room.players.map(p => [p.id, p.name, p.table]), innerWidth, innerHeight]);
+  if (boardKey !== previousBoard){
+    renderOpponents(opponents);
+    renderPlayerTable(me);
+    previousBoard = boardKey;
+  }
 
-  renderPlayerTable(me);
   renderDeck(handleDrop);
   renderHand(myHand, handleDrop);
 

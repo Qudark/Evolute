@@ -34,17 +34,19 @@ export function onActiveChange(fn){
    пометить "идёт перетаскивание" без использования makeDraggable(). */
 export function setActive(v){ setDragging(v); }
 
-export function makeDraggable(el, data, onDrop){
+export function makeDraggable(el, data, onDrop, onTap){
   el.setAttribute('data-draggable', 'true');
-  el.addEventListener('pointerdown', (e) => startDrag(e, el, data, onDrop));
+  el.addEventListener('pointerdown', (e) => startDrag(e, el, data, onDrop, onTap));
 }
 
-function startDrag(e, el, payload, onDropCb){
+function startDrag(e, el, payload, onDropCb, onTap){
   if (e.button === 2) return; // правая кнопка мыши — игнор
   e.preventDefault();
   setDragging(true);
 
   const pointerId = e.pointerId;
+  let moved = false;
+  const outsideTap = ev => Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) > 6;
   try { el.setPointerCapture(pointerId); } catch(err){ /* не критично */ }
 
   const rect = el.getBoundingClientRect();
@@ -56,6 +58,7 @@ function startDrag(e, el, payload, onDropCb){
 
   function move(ev){
     if (ev.pointerId !== pointerId) return;
+    moved ||= outsideTap(ev);
     moveGhost(ghost, ev.clientX - offX, ev.clientY - offY);
     const zone = zoneUnder(ev.clientX, ev.clientY, ghost);
     highlightZone(zone);
@@ -72,7 +75,10 @@ function startDrag(e, el, payload, onDropCb){
     const zone = zoneUnder(ev.clientX, ev.clientY, ghost);
 
     // Сначала вызываем колбэк, ПОТОМ чистим ghost/opacity.
-    if (zone && onDropCb) onDropCb(payload, zoneToPayload(zone));
+    if (ev.type !== 'pointercancel'){
+      if (!moved && !outsideTap(ev) && onTap) onTap();
+      else if (zone && onDropCb) onDropCb(payload, zoneToPayload(zone));
+    }
 
     removeGhost(ghost);
     el.style.opacity = '';

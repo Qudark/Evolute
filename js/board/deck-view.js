@@ -26,15 +26,17 @@ export function drawCard(){
 export function renderDeck(handleDropCb){
   const room = getRoom();
   const pile = document.getElementById('drawPile');
-  pile.innerHTML = '';
-
   const deckCount = room.deck ? room.deck.length : 0;
+  const visibleCards = Math.min(VISIBLE_MAX, deckCount);
+  if (pile.dataset.visibleCards === String(visibleCards)) return;
+  pile.dataset.visibleCards = visibleCards;
+  pile.innerHTML = '';
   pile.classList.toggle('empty-deck', !deckCount);
   if (!deckCount){
     pile.textContent = 'Пусто';
     return;
   }
-  const visibleCards = Math.min(VISIBLE_MAX, Math.max(1, deckCount));
+
 
   for (let i = 0; i < visibleCards; i++){
     const card = document.createElement('div');
@@ -48,8 +50,10 @@ export function renderDeck(handleDropCb){
 
     if (i === 0){
       card.style.cursor = 'pointer';
-      card.addEventListener('click', drawCard);
-      Drag.makeDraggable(card, { kind: 'deck' }, handleDropCb);
+      // Захват указателя порождает click даже после перетаскивания.
+      // Мышь и касания обрабатываем только в одном месте на pointerup.
+      card.addEventListener('click', e => { if (!e.detail) drawCard(); });
+      Drag.makeDraggable(card, { kind: 'deck' }, handleDropCb, drawCard);
     } else {
       card.style.pointerEvents = 'none';
       card.style.opacity = (0.9 - i * 0.08).toString();
