@@ -22,49 +22,35 @@ const CARD_ASPECT = 82 / 112; // ширина/высота — как у кла�
 const MIN_CARD_H = 44;
 const MAX_CARD_H = 132;
 
-/**
- * @param {HTMLElement} zoneEl — контейнер зоны (например #opponentStrip
- *   или #playerTable), на который будут записаны --card-w/--card-h.
- * @param {number} extraReserve — доп. отступы контейнера, которые
- *   clientHeight включает, но которые не относятся ни к одной
- *   карточке (padding самой зоны).
- * @param {boolean} resetMinHeight — если min-height САМОЙ зоны
- *   тоже посчитан через calc(var(--card-h) + ...) (как у
- *   .player-table, 08-player-area.css), то clientHeight будет
- *   отражать не честную долю места от flex-раскладки, а старый
- *   (возможно завышенный) min-height — из-за этого зона может
- *   "выбивать" себе больше места, чем реально осталось, и отжимать
- *   соседей (например руку) за границу видимости. Чтобы измерить
- *   честно, на секунду убираем min-height, меряем настоящую высоту
- *   от flex, и возвращаем min-height обратно (CSS сам пересчитает
- *   его от нового, уже подогнанного --card-h).
- */
-export function fitCardsToZone(zoneEl, extraReserve = 0, resetMinHeight = false){
-  if (!zoneEl) return;
-
-  const speciesEls = zoneEl.querySelectorAll('.species');
-  if (speciesEls.length === 0) return; // стол пуст — трогать нечего, оставляем как есть
-
-  // Сколько места вокруг картинки карты реально съедают подпись
-  // и список тегов у самой "тяжёлой" карточки — на неё и ровняемся,
-  // чтобы ни одна карточка в зоне не обрезалась.
-  let maxReserve = 0;
-  speciesEls.forEach(sp => {
-    const card = sp.querySelector('.minicard');
-    if (!card) return;
-    const reserve = sp.offsetHeight - card.offsetHeight;
-    if (reserve > maxReserve) maxReserve = reserve;
-  });
-
-  let clientH = zoneEl.clientHeight;
-  if (resetMinHeight){
-    const prevMinHeight = zoneEl.style.minHeight;
-    zoneEl.style.minHeight = '0px';
-    clientH = zoneEl.clientHeight;
-    zoneEl.style.minHeight = prevMinHeight;
+// Рука и панель хода могут изменить высоту рядов уже после рендера.
+const resizeRows = new ResizeObserver(entries => {
+  for (const { target } of entries) {
+    if (!target.clientHeight) continue;
+    fitCardsToZone(target);
+    if (target.id === 'playerTable') alignScrollableRow(target);
+    else target.querySelectorAll('.opponent-table').forEach(alignScrollableRow);
   }
+});
 
-  const available = clientH - extraReserve - maxReserve;
+export function fitCardsToZone(zoneEl){
+  if (!zoneEl) return;
+  resizeRows.observe(zoneEl);
+
+  // У соперника имя внутри слота занимает место до начала ряда.
+  // В карусели фиксированное имя уже исключено из высоты opponentScroll.
+  const rows = zoneEl.id === 'playerTable' ? [zoneEl] : zoneEl.querySelectorAll('.opponent-table');
+  let available = Infinity;
+  for (const row of rows){
+    const style = getComputedStyle(row);
+    const padding = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+    const before = row === zoneEl ? 0 : row.getBoundingClientRect().top - zoneEl.getBoundingClientRect().top + zoneEl.scrollTop;
+    for (const card of row.querySelectorAll('.species .minicard')){
+      const reserve = card.closest('.species').offsetHeight - card.offsetHeight;
+      available = Math.min(available, zoneEl.clientHeight - before - padding - reserve);
+    }
+  }
+  if (!Number.isFinite(available)) return;
+  available = Math.floor(available) - 1;
   const h = Math.max(MIN_CARD_H, Math.min(MAX_CARD_H, available));
   const w = Math.round(h * CARD_ASPECT);
 

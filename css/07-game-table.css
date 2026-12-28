@@ -383,3 +383,7 @@
   .ingame-topbar .room-chip { padding: 4px 10px 4px 6px; font-size: 11px; }
   .ingame-topbar .turn-chip { padding: 4px 8px; font-size: 10px; }
 }
+
+/* Прокрутка игрового поля без системных полос. */
+#boardBlock * { scrollbar-width: none; }
+#boardBlock *::-webkit-scrollbar { display: none; }

@@ -27,7 +27,6 @@ let lastOpponents = [];
 export function renderOpponents(opponents){
   lastOpponents = opponents;
   const carousel = document.getElementById('opponentCarousel');
-  const strip = document.getElementById('opponentStrip');
   carousel.innerHTML = '';
 
   if (currentOppIdx > opponents.length - 1) currentOppIdx = Math.max(0, opponents.length - 1);
@@ -69,17 +68,7 @@ export function renderOpponents(opponents){
 
   updateCarousel(opponents.length, true);
 
-  // Паддинг .opponent-strip (12px сверху + 6px снизу, см. 07-game-table.css)
-  // плюс высота ИМЕНИ — то, что clientHeight включает, но что не
-  // относится к самой карточке вида. В режиме карусели имя показывает
-  // #opponentNameFixed (у .opponent-name внутри слайда display:none,
-  // offsetHeight будет 0) — берём высоту того, что реально видно.
-  const nameFixed = document.getElementById('opponentNameFixed');
-  const visibleName = (nameFixed && nameFixed.classList.contains('visible'))
-    ? nameFixed
-    : strip.querySelector('.opponent-name');
-  const nameH = visibleName?.offsetHeight || 0;
-  fitCardsToZone(strip, 18 + nameH);
+  fitCardsToZone(document.getElementById('opponentScroll'));
 
   // Только теперь, когда размер карточек уже окончательный, можно
   // честно узнать, влезает ли ряд каждого соперника целиком — от
