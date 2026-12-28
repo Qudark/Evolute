@@ -68,7 +68,7 @@ export function enableTableGestures(container){
     const card = e.target.closest('.species');
     pressedCard = (card && card.classList.contains('player-species')) ? card : null;
 
-    if (pressedCard){
+    if (pressedCard && !container.classList.contains('selecting-food')){
       liftTimer = setTimeout(() => {
         liftTimer = null;
         liftBlock();

@@ -12,7 +12,7 @@ import { getFace } from '../data/deck.js';
 const MARQUEE_PX_PER_SEC = 26;
 const MARQUEE_MIN_DURATION = 2.5;
 
-export function cardEl(props = []){
+export function cardEl(props = [], used = new Set()){
   const el = document.createElement('div');
   el.className = 'minicard facedown locked';
   el.innerHTML = `<div class="mi-icon">🦎</div><div class="mi-name">вид</div>`;
@@ -32,6 +32,7 @@ export function cardEl(props = []){
       const face = getFace(pc);
       const tag = document.createElement('div');
       tag.className = 'mi-tag';
+      tag.classList.toggle('power-used',used.has(pc.uid));
 
       const icon = document.createElement('span');
       icon.className = 'mi-tag-icon';

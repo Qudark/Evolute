@@ -16,6 +16,8 @@ import { handleDrop } from './drop-handlers.js';
 import { renderFeeding } from './feeding-view.js';
 import { renderTurns, phaseNames } from './turn-view.js';
 import { PHASE } from '../rules/evolution.js';
+import { refreshSelection } from './food-selection.js';
+import { pairChoices } from '../rules/feeding.js';
 
 export function render(){
   const room = getRoom();
@@ -54,7 +56,8 @@ function renderTurnStatus(room, me){
     return;
   }
   el.style.display = '';
-  const active = room.players.find(p => p.id === (g.hunt?.ownerId ?? g.activePlayerId));
+  const pairOwner = pairChoices(room)[0]?.playerId;
+  const active = room.players.find(p => p.id === (pairOwner ?? g.hunt?.ownerId ?? g.activePlayerId));
   const phaseTitle = g.autoTurns ? phaseNames[g.phase] : PHASES[g.phase]?.title;
   const rolling = g.autoTurns && g.phase === PHASE.FOOD_BASE;
   const isMyTurn = !rolling && !g.finished && !!active && active.id === me.id;
@@ -101,6 +104,7 @@ export function renderGame(){
   renderHand(myHand, handleDrop);
 
   renderFeeding(room, me);
+  refreshSelection();
   document.getElementById('discardCount').textContent = myDiscard.length;
   document.getElementById('drawMeta').textContent = (room.deck ? room.deck.length : 0) + ' карт';
 }

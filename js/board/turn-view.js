@@ -1,11 +1,9 @@
 import { getRoom, mutate } from './state.js';
 import { now } from '../storage/index.js';
 import { PHASE, playerById } from '../rules/evolution.js';
-import { ready, tick, transitionAt, takeFood, hasMealAction } from '../rules/turns.js';
-import { canReceive } from '../rules/feeding.js';
+import { ready, tick, transitionAt, hasMealAction } from '../rules/turns.js';
 import { renderHunt } from './hunt-view.js';
-import { foodBadge } from './feeding-view.js';
-import { getFace } from '../data/deck.js';
+import { renderPowers } from './powers-view.js';
 
 const el = id => document.getElementById(id);
 export const phaseNames = ['Эволюция', 'Кормовая база', 'Кормление'];
@@ -40,7 +38,7 @@ function animatePhase(room){
   if (lastPhase === key) return;
   lastPhase = key;
   clearInterval(diceTimer);
-  for (const id of ['feeding', 'chooseMeal']) el(id).close();
+  el('feeding').close();
   el('controlsPopup').classList.remove('open');
   const cue = el('phaseCue');
   cue.replaceChildren();
@@ -79,24 +77,6 @@ function animatePhase(room){
   draw();
 }
 
-function chooseMeal(room, me){
-  const { step } = room.game;
-  const options = el('mealOptions');
-  options.replaceChildren();
-  me.table.forEach((sp, index) => {
-    if (!canReceive(room,me,sp)) return;
-    const button = document.createElement('button');
-    const icons = sp.props.map(card => getFace(card).icon).join('');
-    button.append('Вид ' + (index + 1) + ' ' + icons, foodBadge(sp, 'preview'));
-    button.onclick = () => {
-      el('chooseMeal').close();
-      mutate(r => takeFood(r, me.id, sp.card.uid, step, now()));
-    };
-    options.append(button);
-  });
-  if (options.childElementCount) el('chooseMeal').showModal();
-}
-
 export function renderTurns(room, me){
   const g = room.game;
   el('turnCenter').hidden = !g.autoTurns;
@@ -110,12 +90,14 @@ export function renderTurns(room, me){
   const button = el('readyTurn');
   const pool = el('foodPool');
   button.hidden = !developing || !myTurn;
-  pool.hidden = !feeding || !g.foodBase || !!g.hunt;
+  pool.hidden = !feeding || !g.foodBase || !!g.hunt || !!g.pendingPairs.length;
   el('rollTray').hidden = g.phase !== PHASE.FOOD_BASE;
   animatePhase(room);
   schedule(room, me);
   renderHunt(room,me);
 
+  const actions = el('huntActions');
+  actions.hidden = !feeding || !myTurn || !!g.hunt || !!g.pendingPairs.length;
   if (developing){
     prompt.textContent = myTurn ? 'Ваш ход' : 'Ходит ' + active.name;
     const hungry = me.table.filter(sp => sp.wasHungry).length;
@@ -134,11 +116,10 @@ export function renderTurns(room, me){
     const available = hasMealAction(room, active);
     prompt.textContent = g.hunt ? 'Защищается ' + (playerById(room,g.hunt.ownerId)?.name || 'игрок')
       : !available ? 'Кормить некого' : !myTurn ? 'Ходит ' + active.name
-      : !g.foodBase ? 'База пуста' : el('huntActions').hidden ? 'Возьмите фишку' : 'Ваш ход';
+      : !g.foodBase ? 'База пуста' : el('huntButton').hidden ? 'Возьмите фишку' : 'Ваш ход';
     detail.textContent = 'В базе ' + g.foodBase + ' из ' + g.diceTotal;
     pool.disabled = !myTurn || !available;
-    pool.setAttribute('aria-label', 'Выбрать животное. В базе ' + g.foodBase);
-    pool.onclick = () => chooseMeal(room, me);
+    pool.setAttribute('aria-label', 'Взять фишку или отменить выбор. В базе ' + g.foodBase);
     while (pool.childElementCount > g.foodBase) pool.lastChild.remove();
     while (pool.childElementCount < g.foodBase){
       const chip = document.createElement('i');
@@ -146,11 +127,10 @@ export function renderTurns(room, me){
       chip.style.animationDelay = pool.childElementCount * 22 + 'ms';
       pool.append(chip);
     }
-    if (el('chooseMeal').open){
-      el('chooseMeal').close();
-      if (myTurn && available && !pool.hidden) chooseMeal(room, me);
-    }
+
   } else {
     pool.replaceChildren();
   }
+  renderPowers(room,me);
+  if (!actions.querySelector("button:not([hidden])")) actions.hidden = true;
 }

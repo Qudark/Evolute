@@ -48,7 +48,8 @@ async function turns(a,b){
       await active.click('#takeRed');
     } else {
       await active.click('#foodPool');
-      await active.click('#mealOptions button');
+      assert.equal(await active.locator('dialog[open]').count(),0);
+        await active.locator('.needs-food .minicard').first().click();
     }
     await Promise.all(pages.map(p => p.waitForFunction(left =>
       document.querySelectorAll('#foodPool i').length === left, n - 1)));
@@ -101,7 +102,7 @@ async function hunt(a,b){
   assert.equal(await a.textContent('#bankTotal'),'1');
   await a.waitForSelector('.player-species .token.blue');
   await b.click('#foodPool');
-  await b.locator('#mealOptions button').last().click();
+  await b.locator('.needs-food .minicard').last().click();
   await wait(7,a);
   assert.equal(await a.textContent('#bankTotal'),'0');
   await a.tap('#huntButton');
@@ -118,6 +119,74 @@ async function hunt(a,b){
   assert.deepEqual(state,[1,2,2,2,0,2]);
   await a.tap('#passHunt');
   await b.waitForSelector('#turnChip[data-turn="2"]');
+}
+
+async function powers(a,b){
+  await a.evaluate(async () => {
+    const {mutate} = await import('./js/board/state.js');
+    const {buildDeck} = await import('./js/data/deck.js');
+    const {setPhase,setFoodBase} = await import('./js/rules/evolution.js');
+    await mutate(r => {
+      const deck = buildDeck();
+      const card = (typeId,face=0) => ({...deck.splice(deck.findIndex(c => c.typeId === typeId),1)[0],face});
+      const [p,q] = r.players;
+      const animal = (...props) => ({card:card('fast'),props});
+      const x = animal(), y = animal(card('big_predator'),card('stomper'));
+      for (const type of ['interaction','cooperation_predator']){
+        const pair = card(type);
+        x.props.push({...pair,pairWith:y.card.uid});
+        y.props.push({...pair,pairWith:x.card.uid});
+      }
+      p.table = [x,y,animal(card('hibernation'),card('stomper')),animal(card('piracy'),card('big_fat',1))];
+      q.table = [{card:deck.pop(),props:[card('big_predator')],food:1}];
+      p.hand = []; q.hand = []; r.deck = deck;
+      setPhase(r,2);
+      setFoodBase(r,7);
+      Object.assign(r.game,{activePlayerId:p.id,feedingFirstId:p.id,diceTotal:7,step:4});
+    });
+  });
+  const wait = async step => Promise.all([a,b].map(page =>
+    page.waitForFunction(n => window.testRoomState().game.step === n,step)));
+  const choose = text => a.locator('#powerOptions button').filter({hasText:text}).first().tap();
+  const shot = async name => {
+    if (process.env.EVO_SHOT) await a.screenshot({path:process.env.EVO_SHOT.replace('.png','-' + name + '.png')});
+  };
+  await wait(4);
+  await a.tap('#powerButton');
+  await shot('menu');
+  await choose('Пиратство');
+  await choose('EvoB');
+  await wait(5);
+  await a.tap('#powerButton');
+  await choose('Все топотуны');
+  await wait(6);
+  await a.tap('#powerButton');
+  await choose('Спячка');
+  await wait(7);
+  assert.equal(await b.textContent('#bankTotal'),'5');
+  assert.equal(await a.locator('.player-species .power-used').count(),4);
+  await a.tap('#foodPool');
+  assert.equal(await a.locator('dialog[open]').count(),0);
+  assert.equal(await a.locator('.needs-food').count(),2);
+  assert.equal(await a.locator('.stores-fat').count(),1);
+  assert.equal(await a.locator('.needs-food .minicard').first().evaluate(e=>getComputedStyle(e).animationName),'hungryShake');
+  await shot('select');
+  await a.tap('#foodPool');
+  assert.equal(await a.locator('.meal-target').count(),0);
+  assert.equal(await a.textContent('#bankTotal'),'5');
+  await a.tap('#foodPool');
+  await a.locator('.needs-food').first().tap();
+  await wait(8);
+  await shot('chain');
+  assert.equal(await a.locator('#pairActions button').count(),2);
+  await a.tap('#pairActions .blue');
+  await wait(9);
+  const result = await b.evaluate(() => {
+    const {game:g,players:[p,q]} = window.testRoomState();
+    return [g.activePlayerId === q.id,g.foodBase,p.table[1].food,p.table[1].blueFood,
+      p.table[2].sleptTurn,p.table[3].food,q.table[0].food,g.pendingPairs.length];
+  });
+  assert.deepEqual(result,[true,3,2,1,1,1,0,0]);
 }
 
 async function run(){
@@ -180,6 +249,12 @@ async function run(){
     await a.click('#btnStart');
     await b.waitForSelector('#turnChip');
     await a.waitForSelector('#turnChip');
+    if (process.argv.includes('--powers')){
+      await powers(a,b);
+      assert.deepEqual(errors, []);
+      console.log('PASS powers, direct feeding, animation, pair order, sync');
+      return;
+    }
     if (process.argv.includes('--hunt')){
       await hunt(a,b);
       assert.deepEqual(errors, []);

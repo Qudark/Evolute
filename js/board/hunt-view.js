@@ -107,13 +107,12 @@ function defend(room, me){
 export function renderHunt(room,me){
   const g = room.game;
   const panel = el('huntDialog');
-  const acting = g.phase === PHASE.FEEDING && me.id === g.activePlayerId && !g.hunt;
-  el('huntActions').hidden = !acting || !me.table.some(sp => hasProperty(sp,'predator'));
+  const acting = g.phase === PHASE.FEEDING && me.id === g.activePlayerId && !g.hunt && !g.pendingPairs.length;
+  el('huntButton').hidden = !acting || !me.table.some(sp => hasProperty(sp,'predator'));
   el('passHunt').hidden = !!g.foodBase;
   el('huntButton').onclick = () => chooseHunter(room,me);
   el('passHunt').onclick = () => submit(me.id,g.step,{kind:'pass'});
   if (g.hunt){
-    el('chooseMeal').close();
     el('feeding').close();
   }
   if (g.hunt?.ownerId === me.id && defenses(room).length) defend(room,me);

@@ -1,6 +1,6 @@
 import {
   ensureGame, isFed, isFull, isHibernating, normalizeSpecies,
-  getPropertyKey, rollFoodBase, setFoodBase,
+  getPropertyKey, rollFoodBase, setFoodBase, PHASE, playerById,
 } from './evolution.js';
 
 // Бросок вычисляется до транзакции, чтобы повтор Firebase не менял кубики.
@@ -28,13 +28,13 @@ export function canReceive(room, player, sp){
 
 // Одна полученная фишка. Синие приходят извне и базу не расходуют.
 // Возвращаем цвет реально положенной фишки или null, если места нет.
-export function feed(room, species, color){
+export function feed(room, species, color, fromBase = color === 'red'){
   if (!species || (color !== 'red' && color !== 'blue')) return null;
   ensureGame(room);
   normalizeSpecies(species);
   const owner = room.players.find(p => p.table.includes(species));
   if (!canReceive(room, owner, species)) return null;
-  if (color === 'red'){
+  if (fromBase){
     if (!room.game.foodBase) return null;
     setFoodBase(room, room.game.foodBase - 1);
   }
@@ -45,17 +45,44 @@ export function feed(room, species, color){
     species.food++;
     if (color === 'blue') species.blueFood++;
   }
-  if (owner && room.game.autoTurns){
+  if (owner && room.game.autoTurns && room.game.phase === PHASE.FEEDING){
     for (const card of species.props){
-      if (getPropertyKey(card) !== 'cooperation' || room.game.cooperationUsed.includes(card.uid)) continue;
-      const partner = owner.table.find(s => s.card.uid === card.pairWith);
-      if (!partner || !canReceive(room,owner,partner)) continue;
-      // Обе копии карты имеют один uid. Отмечаем до рекурсивной передачи.
-      room.game.cooperationUsed.push(card.uid);
-      feed(room,partner,'blue');
+      const kind = getPropertyKey(card);
+      if (!card.pairWith || !(kind === 'cooperation' || (kind === 'interaction' && fromBase))) continue;
+      const {uid, pairWith:targetUid} = card;
+      if (pairUsed(room.game,kind,uid) || room.game.pendingPairs.some(p => p.uid === uid && p.targetUid === targetUid)) continue;
+      room.game.pendingPairs.push({playerId:owner.id, sourceUid:species.card.uid, targetUid, kind, uid});
     }
   }
   return storeFat ? 'yellow' : color;
+}
+
+export function pairUsed(game,kind,uid){
+  return (kind === 'interaction' ? game.interactionUsed : game.cooperationUsed).includes(uid);
+}
+
+// Пересчитываем после каждой передачи. Например, еда симбионта
+// может открыть ранее недоступную ветку цепочки.
+export function pairChoices(room){
+  const choices = room.game.pendingPairs.filter(p => {
+    const owner = playerById(room,p.playerId);
+    const source = owner?.table.find(s => s.card.uid === p.sourceUid);
+    const target = owner?.table.find(s => s.card.uid === p.targetUid);
+    return target && source?.props.some(c => c.uid === p.uid && c.pairWith === p.targetUid)
+      && !pairUsed(room.game,p.kind,p.uid) && (p.kind !== 'interaction' || room.game.foodBase > 0)
+      && canReceive(room,owner,target);
+  });
+  return choices.filter(p => p.playerId === choices[0].playerId);
+}
+
+export function applyPair(room,choice){
+  const {playerId,uid,targetUid,kind} = choice;
+  const target = playerById(room,playerId).table.find(s => s.card.uid === targetUid);
+  const g = room.game;
+  g.pendingPairs = g.pendingPairs.filter(p => p.uid !== uid);
+  const red = kind === 'interaction';
+  (red ? g.interactionUsed : g.cooperationUsed).push(uid);
+  feed(room,target,red ? 'red' : 'blue');
 }
 
 // Обмен не считается получением еды и не вызывает эффекты свойств.

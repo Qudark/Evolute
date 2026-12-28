@@ -13,6 +13,10 @@ import { cardEl } from './card-view.js';
 import { markDropzone } from './dropzone-utils.js';
 import { shouldAnimate } from './appear-tracker.js';
 import { getFace } from '../data/deck.js';
+import { getRoom } from './state.js';
+import { powerUsed } from '../rules/powers.js';
+import { pairUsed } from '../rules/feeding.js';
+import { getPropertyKey } from '../rules/evolution.js';
 import { foodBadge } from './feeding-view.js';
 
 export function createSpeciesCard(sp, idx, playerId, owner){
@@ -31,7 +35,8 @@ export function createSpeciesCard(sp, idx, playerId, owner){
     wrap.style.animation = 'cardAppear 0.4s ease ' + (idx * 0.06) + 's both';
   }
 
-  wrap.append(foodBadge(sp, owner), cardEl(props));
+  const used = new Set(props.filter(c => powerUsed(getRoom(),sp,c)).map(c => c.uid));
+  wrap.append(foodBadge(sp, owner), cardEl(props,used));
 
   return wrap;
 }
@@ -52,6 +57,7 @@ function buildConnector(pc){
   const face = getFace(pc);
   const block = document.createElement('div');
   block.className = 'pair-connector';
+  if (pairUsed(getRoom().game,getPropertyKey(pc),pc.uid)) block.classList.add('power-used');
 
   if (pc.symbiont !== undefined){
     if (pc.symbiont){

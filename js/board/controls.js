@@ -10,6 +10,7 @@ import { getSession } from '../session.js';
 import { renderGame } from './render.js';
 import { foodAdjust } from './drop-handlers.js';
 import { setupFeeding } from './feeding-view.js';
+import { setupFoodSelection } from './food-selection.js';
 import { markDropzone } from './dropzone-utils.js';
 import * as Opponents from './opponents-view.js';
 import * as Drag from '../drag/index.js';
@@ -22,6 +23,7 @@ function currentOpponents(){
 
 export function setupControls(){
   setupFeeding();
+  setupFoodSelection();
   document.getElementById('oppArrowLeft').addEventListener('click', () => {
     if (Opponents.arrowLeft()) renderGame();
   });

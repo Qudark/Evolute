@@ -17,6 +17,7 @@ export function drawCard(){
     if (!me) return;
     if (!me.hand) me.hand = [];
     me.hand.push(r.deck.pop());
+    if (!r.deck.length) r.game.isLastTurn = true;
   });
 }
 
