@@ -30,7 +30,7 @@
 
 .deck-visual:hover .minicard:nth-child(1) { transform: translate(-3px, -5px) rotate(-3deg); }
 
-/* Сброс — компактная зона слева, всегда видна и служит
+/* Сброс появляется справа при перетаскивании и служит
    drop-целью для карт из руки (см. board/drop-handlers.js). */
 .discard-visual {
   position: relative;

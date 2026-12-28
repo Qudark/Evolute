@@ -75,9 +75,29 @@ async function run() {
     await active.waitForSelector('#turnChip:not(.my-turn)');
     const after = await row.evaluate(el => el.scrollLeft);
     check('Opponent scroll', before > 0 && Math.abs(after - before) < 2, { before, after });
-    for (const [width, height] of [[390,844],[360,640],[844,390],[568,320],[1366,768],[320,568]]) {
+    for (const [width, height] of [[390,844],[360,640],[844,390],[568,320],[1366,768],[1536,730],[1920,880],[320,568]]) {
       await active.setViewportSize({ width, height });
       await active.waitForTimeout(400);
+      const layout = await active.evaluate(() => {
+        const size = el => {
+          // offsetHeight округляет координаты обеих границ по отдельности.
+          const style = getComputedStyle(el);
+          return [parseFloat(style.width), parseFloat(style.height)];
+        };
+        const rows = ['opponentStrip', 'playerTable'].map(id => document.getElementById(id));
+        const deck = document.getElementById('drawPile').getBoundingClientRect();
+        const discard = getComputedStyle(document.getElementById('discardPile'));
+        return {
+          rows: rows.map(size),
+          cards: [...new Set(rows.flatMap(row => [...row.querySelectorAll('.minicard')].map(el => size(el).join('×'))))],
+          deckLeft: deck.left > 0 && deck.right < innerWidth / 2,
+          discardHidden: discard.visibility === 'hidden',
+        };
+      });
+      // При делении нечётного остатка flex допускает разницу 1/64 CSS-пикселя.
+      const equalRows = layout.rows[0].every((n,i) => Math.abs(n - layout.rows[1][i]) < 0.02);
+      check('Equal rows and cards', equalRows &&
+        layout.cards.length === 1 && layout.deckLeft && layout.discardHidden, layout);
       const overflow = await active.evaluate(() =>
         ['opponentScroll', 'playerTable'].map(id => {
           const zone = document.getElementById(id);
@@ -108,6 +128,19 @@ async function run() {
     await pile.click();
     await active.waitForTimeout(200);
     check('Click draws one card', await handSize() === start + 2, await handSize());
+
+    const card = await active.locator('#handRow .hand-card').last().boundingBox();
+    await active.mouse.move(card.x + 12, card.y + 12);
+    await active.mouse.down();
+    await active.mouse.move(card.x + 12, card.y - 100, {steps: 8});
+    const discard = active.locator('#discardPile');
+    await discard.waitFor({state: 'visible'});
+    const drop = await discard.boundingBox();
+    await active.mouse.move(drop.x + drop.width / 2, drop.y + drop.height / 2, {steps: 5});
+    await active.mouse.up();
+    await discard.waitFor({state: 'hidden'});
+    await active.waitForTimeout(250);
+    check('Discard appears only during a hand drag', await handSize() === start + 1, await handSize());
 
     const counts = await active.evaluate(async () => {
       const state = await import('./js/board/state.js');

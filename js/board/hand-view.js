@@ -124,6 +124,7 @@ function attachGesture(card, idx, allCards, handleDropCb, restY, liftedY){
       if (mode === 'select'){
         if (dy < PLAY_THRESHOLD_Y){
           mode = 'drag';
+          document.getElementById('discardPile').parentElement.classList.add('accepting-card');
           const liftedCard = allCards[selIdx];
           const rect = liftedCard.getBoundingClientRect();
           ghost = createGhost(liftedCard, rect);
@@ -158,6 +159,7 @@ function attachGesture(card, idx, allCards, handleDropCb, restY, liftedY){
         const liftedCard = allCards[selIdx];
         const payload = { kind: 'hand', uid: liftedCard.dataset.uid, typeId: liftedCard.dataset.typeId };
         if (ev.type !== 'pointercancel' && zone && handleDropCb) handleDropCb(payload, zoneToPayload(zone));
+        document.getElementById('discardPile').parentElement.classList.remove('accepting-card');
         removeGhost(ghost);
         liftedCard.style.visibility = '';
       }

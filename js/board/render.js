@@ -1,3 +1,4 @@
+import { fitBoardCards } from './fit-cards.js';
 import { prepareMotion } from './motion.js';
 import { syncPanel } from './actions.js';
 import { refreshHunt } from './hunt-view.js';
@@ -113,6 +114,7 @@ export function renderGame(){
   if (boardKey !== previousBoard){
     renderOpponents(opponents);
     renderPlayerTable(me);
+    fitBoardCards();
     previousBoard = boardKey;
   }
 

@@ -22,9 +22,8 @@
   display: flex;
   gap: 6px;
   justify-content: center;
-  align-items: flex-end;
-  padding: 10px 16px 6px;
-  margin: 0 12px;
+  align-items: center;
+  padding: 4px 16px;
   border-radius: 12px;
   overflow-x: auto;
   overflow-y: hidden;
@@ -54,9 +53,7 @@
 
 @media (max-width: 900px) {
   .player-table {
-    align-items: flex-end;
-    padding-bottom: 4px;
-    margin: 0 8px;
+    padding-inline: 10px;
     gap: 5px;
   }
 

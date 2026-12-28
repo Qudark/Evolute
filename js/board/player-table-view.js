@@ -4,7 +4,6 @@
    ============================================================ */
 import { buildSpeciesRow } from './species-view.js';
 import { markDropzone } from './dropzone-utils.js';
-import { fitCardsToZone, alignScrollableRow } from './fit-cards.js';
 import { enableTableGestures } from './table-gestures.js';
 
 export function renderPlayerTable(me){
@@ -25,7 +24,5 @@ export function renderPlayerTable(me){
     return;
   }
 
-  fitCardsToZone(container);
-  alignScrollableRow(container);
   if (left) container.scrollLeft = left;
 }

@@ -182,7 +182,19 @@ async function powers(a,b){
     if (process.env.EVO_SHOT) await a.screenshot({path:process.env.EVO_SHOT.replace('.png','-' + name + '.png')});
   };
   await wait(4);
+  const sizes = () => a.evaluate(() =>
+    ['#opponentStrip', '#playerTable', '.opponent-species .minicard',
+     '.player-species .minicard', '#drawPile'].map(selector => {
+      const el = document.querySelector(selector);
+      const style = getComputedStyle(el);
+      return [parseFloat(style.width), parseFloat(style.height)];
+    }));
+  const before = await sizes();
+  assert.ok(before[0].every((n,i) => Math.abs(n - before[1][i]) < 0.02));
+  assert.deepEqual(before[2], before[3]);
   await a.tap('#powerButton');
+  await a.waitForSelector('#powerActions');
+  assert.deepEqual(await sizes(), before, 'Меню свойств изменило размеры стола');
   await shot('menu');
   await choose('Пиратство');
   await choose('EvoB');

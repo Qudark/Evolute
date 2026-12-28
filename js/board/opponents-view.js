@@ -18,7 +18,6 @@
    ============================================================ */
 import { buildSpeciesRow } from './species-view.js';
 import { markDropzone } from './dropzone-utils.js';
-import { fitCardsToZone, alignScrollableRow } from './fit-cards.js';
 import { enableOpponentTableScroll } from './opponent-swipe.js';
 
 let currentOppIdx = 0;
@@ -72,13 +71,6 @@ export function renderOpponents(opponents){
 
   updateCarousel(opponents.length, true);
 
-  fitCardsToZone(document.getElementById('opponentScroll'));
-
-  // Только теперь, когда размер карточек уже окончательный, можно
-  // честно узнать, влезает ли ряд каждого соперника целиком — от
-  // этого зависит, центрировать его или прижимать к левому краю
-  // (см. комментарий в fit-cards.js).
-  tableRows.forEach(alignScrollableRow);
   for (const row of tableRows){
     const left = positions.get(row.dataset.zonePlayer);
     if (left) row.scrollLeft = left;
