@@ -1,3 +1,4 @@
+import { openPanel, closePanel, isOpen } from './actions.js';
 import { getRoom, mutate, myPlayer } from './state.js';
 import { PHASES } from '../data/phases.js';
 import { PHASE, foodNeed, fatCapacity, isFed, isFull, isHibernating, setPhase } from '../rules/evolution.js';
@@ -37,7 +38,7 @@ export function foodBadge(sp, owner){
     badge.onpointerdown = e => e.stopPropagation();
     badge.onclick = () => {
       target = { playerId: myPlayer().id, uid: sp.card.uid };
-      byId('feeding').showModal();
+      openPanel('feeding', () => { target = null; });
       renderFeeding(getRoom(), myPlayer());
     };
   }
@@ -62,7 +63,7 @@ function meal(fatCount = null){
   }
   if (!target) return;
   const {playerId, uid} = target;
-  byId('feeding').close();
+  closePanel('feeding');
   return mutate(room => takeFood(room, playerId, uid, g.step, now(), fatCount));
 }
 
@@ -76,7 +77,6 @@ export function setupFeeding(){
     const phase = Number(e.target.value);
     mutate(room => { if (!room.game.autoTurns) setPhase(room, phase); });
   };
-  byId('feeding').onclose = () => { target = null; };
   byId('takeRed').onclick = () => meal();
   byId('takeBlue').onclick = () => act((room, sp) => extraFood(room, sp, now()));
   byId('useFat').onclick = () => {
@@ -103,10 +103,9 @@ export function renderFeeding(room, me){
     ? 'Бросок ' + g.dice.join(' + ') + (g.diceBonus ? ' + ' + g.diceBonus : '') + ' = ' + g.diceTotal
     : '';
 
-  const dialog = byId('feeding');
-  if (!dialog.open || !target) return;
+  if (!isOpen('feeding') || !target) return;
   const idx = me.table.findIndex(sp => sp.card.uid === target.uid);
-  if (me.id !== target.playerId || idx < 0) return dialog.close();
+  if (me.id !== target.playerId || idx < 0) return closePanel('feeding');
   const sp = me.table[idx];
   const myMeal = g.phase === PHASE.FEEDING && g.activePlayerId === me.id && !g.hunt && !g.pendingPairs.length;
   byId('takeRed').hidden = g.autoTurns && (!myMeal || !g.foodBase || !canReceive(room,me,sp));

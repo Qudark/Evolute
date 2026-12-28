@@ -39,8 +39,6 @@ function animatePhase(room){
   if (lastPhase === key) return;
   lastPhase = key;
   clearInterval(diceTimer);
-  el('feeding').close();
-  el('controlsPopup').classList.remove('open');
   const cue = el('phaseCue');
   cue.replaceChildren();
   const elapsed = Math.max(0, now() - g.phaseStartedAt);

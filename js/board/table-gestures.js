@@ -15,15 +15,14 @@
         data/cards.js, face.pair) — снять её нельзя, поэтому
         двигаем ВЕСЬ скреплённый блок сразу, одним куском.
      3) подняли вид (п.2) и отпустили ТАМ ЖЕ, не сдвинув, — открывается
-        попап "в сброс" (species-popup.js) над ИМЕННО тем видом, на
-        котором начали жест (даже если он в скреплённом блоке).
+        выбор сброса для того вида, на котором начали жест (даже если он в скреплённом блоке).
    Только для своих видов (owner === 'player') — с чужими нельзя
    делать вообще ничего из этого.
    ============================================================ */
-import { showSpeciesPopup, closeSpeciesPopup } from './species-popup.js';
+import { chooseDiscard, closePanel } from './actions.js';
 import * as Drag from '../drag/index.js';
 import { getRoom } from './state.js';
-import { reorderSpecies } from './drop-handlers.js';
+import { reorderSpecies, discardSpecies } from './drop-handlers.js';
 
 const LIFT_DELAY_MS = 380;  // сколько нужно продержать палец неподвижно, чтобы вид "всплыл"
 const MOVE_THRESHOLD = 8;   // px — за этим порогом жест уже не считается "неподвижным"
@@ -68,7 +67,7 @@ export function enableTableGestures(container){
     const card = e.target.closest('.species');
     pressedCard = (card && card.classList.contains('player-species')) ? card : null;
 
-    if (pressedCard && !container.classList.contains('selecting-food')){
+    if (pressedCard && !container.matches('.selecting-food, .selecting-hunt')){
       liftTimer = setTimeout(() => {
         liftTimer = null;
         liftBlock();
@@ -90,7 +89,7 @@ export function enableTableGestures(container){
     const elements = getBlockElements(container, uids);
     if (elements.length === 0) return;
 
-    closeSpeciesPopup();
+    closePanel('cardChoice');
     lifted = true;
     Drag.setActive(true); // блокируем перерисовку стола опросом storage на время жеста
     try { container.setPointerCapture(pointerId); } catch(_){}
@@ -153,13 +152,13 @@ export function enableTableGestures(container){
       const stayedInPlace = Math.abs(dx) < MOVE_THRESHOLD && Math.abs(dy) < MOVE_THRESHOLD;
 
       if (stayedInPlace){
-        // Подняли и отпустили там же, не сдвинув, — попап "в сброс"
+        // Подняли и отпустили там же, не сдвинув, — предлагаем сброс
         // именно для того вида, на котором начали жест.
         const uid = pressedCard.dataset.speciesUid;
         const playerId = pressedCard.dataset.zonePlayer;
         restoreBlockOpacity(block);
         removeBlockGhost(block.ghost);
-        showSpeciesPopup(pressedCard, { playerId, speciesUid: uid });
+        chooseDiscard(pressedCard, () => discardSpecies(playerId,uid));
       } else {
         const insertIndex = resolveInsertIndex(container, e.clientX, e.clientY, block.uids);
         restoreBlockOpacity(block);

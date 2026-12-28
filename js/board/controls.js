@@ -1,10 +1,6 @@
-/* ============================================================
-   board/controls.js — разовая настройка интерактива стола:
-   стрелки/свайп соперников, всплывающее меню (кормовая база) и
-   разметка зоны сброса как drop-цели. Переключение вкладок
-   (Меню/Каталог/Стол) теперь только через нижнюю панель —
-   дублирующих кнопок в этом попапе больше нет.
-   ============================================================ */
+import { setupActions } from './actions.js';
+import { setupHunt } from './hunt-view.js';
+// Настройка карусели, игровых действий и зоны сброса.
 import { getRoom } from './state.js';
 import { getSession } from '../session.js';
 import { renderGame } from './render.js';
@@ -32,13 +28,8 @@ export function setupControls(){
     if (Opponents.arrowRight(total)) Opponents.updateCarousel(total, true);
   });
 
-  document.getElementById('menuDots').addEventListener('click', (e) => {
-    e.stopPropagation();
-    document.getElementById('controlsPopup').classList.toggle('open');
-  });
-  document.addEventListener('click', () => {
-    document.getElementById('controlsPopup').classList.remove('open');
-  });
+  setupActions();
+  setupHunt();
 
   // Единственное место, где навешиваются обработчики кормовой
   // базы — раньше main.js дублировал их, из-за чего клик

@@ -19,13 +19,13 @@
   display:grid; place-items:center; color:#a1b7a0; font-size:11px;
   border:1px dashed #425948; border-radius:10px;
 }
-#scoreDialog{
-  width:min(440px,94vw); max-height:90dvh; margin:auto; padding:clamp(14px,4vw,24px);
+#scoreScreen{
+  width:min(440px,94vw); overflow:auto;min-height:0;max-height:100%; margin:auto; padding:clamp(14px,4vw,24px);
   color:var(--bone); border:1px solid #77643b; border-radius:24px;
   background:radial-gradient(ellipse at top,#314732,transparent 60%),#101e16;
   box-shadow:0 26px 90px #0009; text-align:center;
 }
-#scoreDialog::backdrop{background:#040e0ad1;backdrop-filter:blur(4px);}
+#boardBlock:has(#scoreScreen:not([hidden])) > :not(#scoreScreen){display:none!important;}
 #scoreTitle{font:12px 'IBM Plex Mono',monospace;letter-spacing:1px;text-transform:uppercase;color:#d3caac;}
 .victory-mark{font-size:42px;margin:16px 0 8px;}
 #winnerName{margin:0;font:600 clamp(24px,6vw,32px)/1.12 Georgia,serif;color:#ffdb8e;overflow-wrap:anywhere;}
@@ -39,9 +39,9 @@
 #scoreList strong{overflow-wrap:anywhere;font-size:15px;}
 #scoreList b{font:700 23px/1.1 'IBM Plex Mono',monospace;color:#f3cd78;}
 #scoreList span{grid-column:1/-1;font:12px/1.5 Inter,sans-serif;color:#bbcebf;}
-#scoreDialog form{display:flex;gap:10px;margin-top:18px;}
-#scoreDialog button,#showScores{
+#scoreScreen header{display:flex;gap:10px;margin-top:18px;}
+#scoreScreen button,#showScores{
   flex:1;min-height:42px;padding:0 16px;border-radius:12px;cursor:pointer;
   background:#ecc77b;color:#272310;border:1px solid #f2d394;font-weight:700;
 }
-#scoreDialog #scoreHome{background:var(--panel-2);color:var(--bone);border-color:#51644e;}
+#scoreScreen #scoreHome{background:var(--panel-2);color:var(--bone);border-color:#51644e;}

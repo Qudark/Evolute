@@ -1,7 +1,7 @@
 import { PHASE } from '../rules/evolution.js';
 import { dies } from '../rules/extinction.js';
 import { setView } from '../nav.js';
-import { closeSpeciesPopup } from './species-popup.js';
+import { closePanel } from './actions.js';
 
 const el = id => document.getElementById(id);
 let shownFor = null;
@@ -9,7 +9,7 @@ let shownFor = null;
 function showResults(room,me){
   const {scores,turn} = room.game;
   if (!scores?.length) return;
-  const dialog = el('scoreDialog');
+  const screen = el('scoreScreen');
   const winners = scores.filter(row => row.place === 1);
   const shared = winners.length > 1;
   const byDiscard = scores.some(row => row.total === scores[0].total && row.place !== 1);
@@ -36,10 +36,11 @@ function showResults(room,me){
     list.append(item);
   }
   el('scoreHome').onclick = () => {
-    dialog.close();
+    screen.hidden = true;
     setView('home');
   };
-  if (!dialog.open) dialog.showModal();
+  el('backToTable').onclick = () => { screen.hidden = true; };
+  screen.hidden = false;
 }
 
 export function renderEndgame(room,me){
@@ -59,11 +60,10 @@ export function renderEndgame(room,me){
   el('showScores').hidden = !g.finished;
   if (!g.finished){
     shownFor = null;
-    el('scoreDialog').close();
+    el('scoreScreen').hidden = true;
   }
   if (!frozen) return;
-  closeSpeciesPopup();
-  el('controlsPopup').classList.remove('open');
+  closePanel();
   if (g.finished){
     el('turnPrompt').textContent = 'Партия завершена';
     el('turnDetail').textContent = 'Ход ' + g.turn;

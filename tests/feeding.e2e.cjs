@@ -49,8 +49,8 @@ async function turns(a,b){
       await active.click('#takeRed');
     } else {
       await active.click('#foodPool');
-      assert.equal(await active.locator('dialog[open]').count(),0);
-        await active.locator('.needs-food .minicard').first().click();
+      assert.equal(await active.locator('dialog, #inlineActions:visible').count(),0);
+      await active.locator('.needs-food .minicard').first().click();
     }
     await Promise.all(pages.map(p => p.waitForFunction(left =>
       document.querySelectorAll('#foodPool i').length === left, n - 1)));
@@ -67,6 +67,12 @@ async function turns(a,b){
     assert.equal(await p.textContent('#bankTotal'),'0');
   }
   await shot('next');
+  for (const p of pages){
+    const events = await p.evaluate(() => window.motions);
+    assert.equal(events.filter(e => e === 'red').length,count);
+    assert.ok(events.includes('extinction'));
+    assert.equal(events.filter(e => e === 'deal').length,12 + count + 2);
+  }
 }
 
 async function hunt(a,b){
@@ -97,10 +103,20 @@ async function hunt(a,b){
   const wait = (step, page) => page.waitForFunction(n => window.testRoomState().game.step === n,step);
   await wait(4,b);
   await a.tap('#huntButton');
-  await a.tap('#huntOptions button:enabled');
+  const predators = a.locator('.player-species[data-hunt="hunter"]');
+  const prey = a.locator('.opponent-species[data-hunt="prey"]');
+  assert.equal(await predators.count(),3);
+  await predators.first().tap();
+  assert.equal(await prey.count(),3);
+  assert.equal(await prey.first().locator('.minicard').evaluate(c => getComputedStyle(c).animationName),'hungryShake');
   await shot(a,'targets');
-  await a.tap('#huntOptions button:enabled');
-  await b.waitForSelector('#huntDialog[open]');
+  await a.tap('#backHunt');
+  await a.tap('#huntSelection [data-cancel]');
+  assert.equal(await a.locator('[data-hunt]').count(),0);
+  await a.tap('#huntButton');
+  await predators.first().tap();
+  await prey.first().tap();
+  await b.waitForSelector('#defense');
   await shot(b,'defense');
   await b.locator('#huntOptions button').filter({hasText:'Отбрасывание хвоста'}).first().click();
   await wait(6,a);
@@ -111,9 +127,9 @@ async function hunt(a,b){
   await wait(7,a);
   assert.equal(await a.textContent('#bankTotal'),'0');
   await a.tap('#huntButton');
-  assert.ok(await a.locator('#huntOptions button').first().isDisabled());
-  await a.tap('#huntOptions button:enabled');
-  await a.locator('#huntOptions button').filter({hasText:'EvoB · вид 2'}).click();
+  assert.equal(await predators.count(),2);
+  await predators.first().tap();
+  await prey.nth(1).tap();
   await wait(8,b);
   await shot(a,'result');
   const state = await b.evaluate(async () => {
@@ -122,8 +138,17 @@ async function hunt(a,b){
     return [p.table[0].blueFood,p.table[1].blueFood,q.table.length,q.discard.length,g.foodBase,g.phase];
   });
   assert.deepEqual(state,[1,2,2,2,0,2]);
+  await a.tap('#huntButton');
+  assert.equal(await predators.count(),0);
+  assert.equal(await prey.count(),2);
+  await a.tap('#huntSelection [data-cancel]');
   await a.tap('#passHunt');
   await b.waitForSelector('#turnChip[data-turn="2"]');
+  for (const p of [a,b]){
+    const events = await p.evaluate(() => window.motions);
+    assert.equal(events.filter(e => e === 'attack').length,2);
+    for (const kind of ['defense','discard','blue','red']) assert.ok(events.includes(kind),kind);
+  }
 }
 
 async function powers(a,b){
@@ -171,7 +196,7 @@ async function powers(a,b){
   assert.equal(await b.textContent('#bankTotal'),'5');
   assert.equal(await a.locator('.player-species .power-used').count(),4);
   await a.tap('#foodPool');
-  assert.equal(await a.locator('dialog[open]').count(),0);
+  assert.equal(await a.locator('dialog, #inlineActions:visible').count(),0);
   assert.equal(await a.locator('.needs-food').count(),2);
   assert.equal(await a.locator('.stores-fat').count(),1);
   assert.equal(await a.locator('.needs-food .minicard').first().evaluate(e=>getComputedStyle(e).animationName),'hungryShake');
@@ -249,15 +274,15 @@ async function endgame(a,b,testRoom){
   }
   await phase(3);
   for (const p of pages){
-    await p.waitForSelector('#scoreDialog[open]');
+    await p.waitForSelector('#scoreScreen:not([hidden])');
     assert.equal(await p.textContent('#winnerName'),'EvoA');
     assert.deepEqual(await p.locator('#scoreList b').allTextContents(),['3','2']);
-    assert.ok(await p.evaluate(() => document.querySelector('#scoreDialog').scrollWidth <= innerWidth));
+    assert.ok(await p.evaluate(() => document.querySelector('#scoreScreen').scrollWidth <= innerWidth));
   }
   await shot('scores');
-  await a.tap('#scoreDialog button[type="submit"]');
+  await a.tap('#backToTable');
   await a.tap('#showScores');
-  await a.waitForSelector('#scoreDialog[open]');
+  await a.waitForSelector('#scoreScreen:not([hidden])');
   const raw = await b.evaluate(async code =>
     (await firebase.database().ref('evo_room_' + code).get()).val(),testRoom.code);
   assert.equal(raw.game.finished,true);
@@ -267,7 +292,7 @@ async function endgame(a,b,testRoom){
   await b.fill('#joinCode',testRoom.code);
   await b.fill('#joinName','EvoB');
   await b.click('#btnJoin');
-  await b.waitForSelector('#scoreDialog[open]');
+  await b.waitForSelector('#scoreScreen:not([hidden])');
   assert.deepEqual(await b.locator('#scoreList b').allTextContents(),['3','2']);
   await b.evaluate(async () => {
     const {mutate} = await import('./js/board/state.js');
@@ -324,6 +349,14 @@ async function run(){
         if (msg.type() === 'warning' && msg.text().includes('FIREBASE')) console.warn(msg.text().slice(0,450));
       });
       p.on('requestfailed', req => console.warn(req.url().split('?')[0], req.failure().errorText));
+      await p.addInitScript(() => {
+        window.motions = [];
+        new MutationObserver(records => {
+          for (const record of records) for (const node of record.addedNodes){
+            if (node.dataset?.motion && node.getAnimations().length) window.motions.push(node.dataset.motion);
+          }
+        }).observe(document,{childList:true,subtree:true});
+      });
       await p.goto(url, {waitUntil:'domcontentloaded', timeout:90000});
       console.log('Loaded', url);
       await p.waitForSelector('#rollFood', {state:'attached'});
@@ -461,7 +494,7 @@ async function run(){
     await a.tap('#useFat');
     await wait(2,2,0,start-2);
     await b.waitForSelector('.opponent-species .token.blue');
-    await a.tap('#feeding form button');
+    await a.tap('#feeding [data-cancel]');
     await a.waitForSelector('#feeding', {state:'hidden'});
     assert.ok(await a.evaluate(() => document.body.scrollWidth <= innerWidth));
     if (process.env.EVO_SHOT) await a.screenshot({path:process.env.EVO_SHOT});

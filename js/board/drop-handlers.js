@@ -10,8 +10,7 @@ import { adjustBase } from '../rules/turns.js';
 import { discardAnimal } from '../rules/predation.js';
 import { now } from '../storage/index.js';
 import { drawCard } from './deck-view.js';
-import { chooseFace } from './face-choice-popup.js';
-import { chooseSymbiontSide } from './pair-choice-popup.js';
+import { chooseFace, chooseSymbiontSide } from './actions.js';
 
 export function handleDrop(payload, zone){
   if (!zone) return;
@@ -44,19 +43,8 @@ function dropAsNewSpecies(payload, zone){
   });
 }
 
-/* Бросок карты-свойства ПРЯМО НА один вид (обычная .species-зона,
-   zoneType 'attach'). Карты, у которых пара — единственная сторона
-   (Симбиоз/Взаимодействие), сюда положить нельзя вовсе: у них нет
-   ни одной "одиночной" грани, значит и класть тут нечего — вместо
-   попапа просто ничего не происходит (см. dropAsPairProperty ниже,
-   для них есть отдельная щель МЕЖДУ двумя видами). У двусторонних
-   карт с ОДНОЙ парной и одной обычной гранью (оба «Сотрудничества» —
-   Хищник/Жировой запас с другой стороны) сюда допустима только
-   обычная грань, и раз она ровно одна — сразу разыгрываем её без
-   лишнего попапа "какой стороной?": здесь и так очевидно, какая
-   сторона имелась в виду, раз положили на одиночный вид. Попап
-   остаётся только там, где ОБЕ стороны — обычные (Паразит/Хищник,
-   Большой/Хищник и т.п.) и выбор действительно неоднозначен. */
+// На одиночный вид можно сыграть только непарную сторону.
+// Если подходят обе, показываем выбор в центре стола.
 function dropAsProperty(payload, zone){
   const type = getType(payload.typeId);
   const soloFaceIdxs = type.faces.map((f, i) => i).filter(i => !type.faces[i].pair);
@@ -69,12 +57,7 @@ function dropAsProperty(payload, zone){
   }
 }
 
-/* Бросок карты-свойства В ЩЕЛЬ МЕЖДУ двумя конкретными соседними
-   видами (zoneType 'pair', см. species-view.js/buildGap) — сюда
-   попадают только парные карты, партнёр уже известен из самой
-   щели (zone.leftUid/zone.rightUid), выбирать его попапом больше
-   не нужно. Для Симбиоза (face.symbiontChoice) дополнительно
-   спрашиваем, какая из двух сторон — симбионт. */
+// Промежуток между картами задаёт пару. Для Симбиоза уточняем сторону.
 function dropAsPairProperty(payload, zone){
   const type = getType(payload.typeId);
   const pairFaceIdxs = type.faces.map((f, i) => i).filter(i => !!type.faces[i].pair);
@@ -94,7 +77,7 @@ function dropAsPairProperty(payload, zone){
 }
 
 /* Прикрепляет парную карту сразу к ДВУМ видам одного стола (ищем их
-   заново по uid, а не храним ссылки — за время попапа "кто симбионт"
+   заново по uid, а не храним ссылки — за время выбора симбионта
    стол мог перерисоваться). Каждый вид получает свою копию карты с
    pairWith — uid карты-вида партнёра, чтобы species-view.js мог
    нарисовать между ними подписанный блок со стрелками вместо тега
@@ -113,7 +96,7 @@ function commitPairProperty(payload, playerId, leftUid, rightUid, faceIdx, symbi
     const spA = target.table.find(sp => sp.card.uid === leftUid);
     const spB = target.table.find(sp => sp.card.uid === rightUid);
     if (!spA || !spB) return; // один из видов сбросили, пока игрок выбирал симбионта
-    // Пока был открыт попап, виды могли переставить — пара обязана
+    // Пока выбирали симбионта, виды могли переставить — пара обязана
     // оставаться соседями, иначе карта пропадёт из руки в никуда.
     const idxA = target.table.indexOf(spA);
     const idxB = target.table.indexOf(spB);
@@ -171,17 +154,7 @@ function dropAsDiscard(payload){
   });
 }
 
-/* Сбросить целый вид со стола (карту-вид + все прикреплённые к
-   нему карты-свойства) — используется попапом, который всплывает,
-   если поднять вид и отпустить его на том же месте (см.
-   species-popup.js / table-gestures.js). Ищем вид по uid его карты,
-   а не по индексу в массиве — индекс мог устареть между поднятием
-   вида и нажатием кнопки в попапе. Если у вида была парная карта
-   (Симбиоз/Взаимодействие/Сотрудничество) с соседом — у соседа
-   остаётся её копия с pairWith на уже несуществующий uid; она
-   перестаёт что-либо рисовать сама по себе (species-view.js ищет
-   живого соседа с таким uid), но чтобы не таскать мёртвые данные,
-   заодно вычищаем её из props оставшихся видов. */
+// После долгого нажатия и подтверждения сбрасываем вид со свойствами по uid.
 export function discardSpecies(playerId, speciesUid){
   mutate(r => {
     const target = r.players.find(p => p.id === playerId);

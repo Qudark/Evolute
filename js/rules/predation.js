@@ -119,7 +119,7 @@ function finish(room, result, now){
     const name = eaten && scavenger(room,attacker.id);
     if (name) details.push('Падальщик +1 (' + name + ')');
   }
-  room.game.lastHunt = {text:details.join(' · '), at:now};
+  room.game.lastHunt = {...h, result, text:details.join(' · '), at:now};
   room.game.hunt = null;
 }
 

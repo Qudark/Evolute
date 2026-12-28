@@ -150,3 +150,10 @@ export function arrowRight(total){
   if (currentOppIdx < total - 1){ currentOppIdx++; return true; }
   return false;
 }
+
+export function focusOpponent(id){
+  const idx = lastOpponents.findIndex(p => p.id === id);
+  if (idx < 0 || currentOppIdx === idx) return;
+  currentOppIdx = idx;
+  updateCarousel(lastOpponents.length,true);
+}

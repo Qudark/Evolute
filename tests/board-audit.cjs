@@ -124,6 +124,45 @@ async function run() {
     });
     check('Failed write leaves hand unchanged', counts[0] === counts[1], counts);
 
+    // Развилки розыгрыша и сброс занимают центр стола, карты остаются видны.
+    await active.evaluate(async () => {
+      const { mutate, myPlayer } = await import('./js/board/state.js');
+      const { buildDeck } = await import('./js/data/deck.js');
+      const id = myPlayer().id;
+      await mutate(r => {
+        const p = r.players.find(p => p.id === id);
+        const deck = buildDeck();
+        p.hand = ['parasite_predator','symbiosis'].map(t => deck.find(c => c.typeId === t));
+      });
+    });
+    const play = type => active.evaluate(async type => {
+      const { myPlayer } = await import('./js/board/state.js');
+      const { handleDrop } = await import('./js/board/drop-handlers.js');
+      const p = myPlayer();
+      const [leftUid,rightUid] = p.table.map(s => s.card.uid);
+      handleDrop({kind:'hand', ...p.hand[0]}, {type,playerId:p.id,speciesUid:leftUid,leftUid,rightUid});
+    },type);
+    await play('attach');
+    await active.keyboard.press('Escape');
+    check('Cancel keeps both cards', await handSize() === 2 && await active.isHidden('#inlineActions'));
+    await play('attach');
+    await active.locator('#cardOptions button').last().click();
+    await active.waitForSelector('#handRow .hand-card:only-child');
+    await play('pair');
+    await active.locator('#cardOptions button').first().click();
+    await active.waitForSelector('#playerTable .pair-connector');
+    check('Choose face and symbiont inline', await handSize() === 0 && !await active.locator('dialog').count());
+    const last = active.locator('.player-species .minicard').last();
+    await last.scrollIntoViewIfNeeded();
+    const rect = await last.boundingBox();
+    await active.mouse.move(rect.x + rect.width/2,rect.y + rect.height/2);
+    await active.mouse.down();
+    await active.waitForTimeout(650);
+    await active.mouse.up();
+    await active.click('#cardOptions button');
+    await active.waitForFunction(() => document.querySelectorAll('.player-species').length === 7);
+    check('Discard via table', await active.isHidden('#inlineActions'));
+
     // Два кандидата читают один снимок отдельного лобби до первой записи.
     const lobby = await open(390, 844);
     await lobby.fill('#createName', 'Owner');
@@ -166,6 +205,32 @@ async function run() {
       const next = await name.textContent();
       await lobby.click('#oppArrowLeft');
       check('Carousel switches both ways', first !== next && await name.textContent() === first, [first, next]);
+      await lobby.evaluate(async () => {
+        const { mutate } = await import('./js/board/state.js');
+        const { buildDeck } = await import('./js/data/deck.js');
+        const { setPhase, setFoodBase } = await import('./js/rules/evolution.js');
+        await mutate(r => {
+          const deck = buildDeck();
+          const [p,q,t] = r.players;
+          const prop = (id,face=0) => ({...deck.find(c => c.typeId === id),face});
+          p.table = [{card:deck.pop(),props:[prop('parasite_predator',1)]}];
+          q.table = [{card:deck.pop(),props:[prop('camouflage')]}];
+          t.table = [{card:deck.pop()}];
+          setPhase(r,2);
+          setFoodBase(r,1);
+          Object.assign(r.game,{activePlayerId:p.id,step:4});
+        });
+      });
+      await lobby.tap('#huntButton');
+      check('Focus edible opponent', await name.textContent() === next &&
+        await lobby.locator('[data-hunt="prey"]').count() === 1,await name.textContent());
+      await lobby.emulateMedia({reducedMotion:'reduce'});
+      const motion = await lobby.locator('[data-hunt="prey"] .minicard').evaluate(el => getComputedStyle(el).animationName);
+      check('Reduced motion retains target without shaking',motion === 'none',motion);
+      await lobby.click('#oppArrowLeft');
+      await lobby.locator('.opponent-species:not([data-hunt])').tap();
+      check('Explain protected target inline', (await lobby.textContent('#huntHint')).includes('Острое зрение'),
+        await lobby.textContent('#huntHint'));
     }
   } finally {
     await browser.close();

@@ -1,3 +1,6 @@
+import { prepareMotion } from './motion.js';
+import { syncPanel } from './actions.js';
+import { refreshHunt } from './hunt-view.js';
 /* ============================================================
    board/render.js — решает, что сейчас показывать (зал ожидания
    или сам стол), и склеивает все под-рендеры игрового экрана.
@@ -92,6 +95,8 @@ export function renderGame(){
   const myHand = me.hand || [];
   const myDiscard = me.discard || [];
 
+  const animate = prepareMotion(room,me);
+  syncPanel(room,me);
   renderPhaseTrack(room);
   renderTurnStatus(room, me);
   renderTurns(room, me);
@@ -116,6 +121,8 @@ export function renderGame(){
 
   renderFeeding(room, me);
   refreshSelection();
+  refreshHunt(room,me);
   document.getElementById('discardCount').textContent = myDiscard.length;
   document.getElementById('drawMeta').textContent = (room.deck ? room.deck.length : 0) + ' карт';
+  animate?.();
 }

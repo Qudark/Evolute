@@ -7,7 +7,6 @@
 .token.blue { background:#69baff; }
 .token.yellow { background:#ffd358; }
 #menuDots { width:auto; padding:0 9px; gap:5px; font-size:14px; }
-#controlsPopup { width:195px; gap:7px; }
 #rollResult { color:#afc7b9; font-size:12px; text-align:center; }
 #rollResult:empty { display:none; }
 .food-badge {
@@ -20,25 +19,16 @@
 .food-badge.fed { border-color:var(--c-growth); }
 button.food-badge { cursor:pointer; min-width:58px; touch-action:manipulation; }
 button.food-badge:hover { background:var(--panel-2); border-color:var(--bone); }
-#feeding {
-  width:min(320px,94vw); margin:auto; padding:16px; border-radius:18px;
-  background:var(--panel); border:1px solid var(--line); color:var(--bone);
-  box-shadow:0 18px 60px #0008;
-}
-#feeding::backdrop { background:#050d0ab5; }
-#feeding form, #fatExchange:not([hidden]) {
+#fatExchange:not([hidden]) {
   display:flex; align-items:center; justify-content:space-between; gap:8px;
 }
-#feeding form strong { font-size:15px; }
-#feedStatus { text-align:center; margin:10px 0 14px; }
-#feedStatus .food-badge { font-size:17px; padding:8px 14px; border-radius:22px; }
+#feedStatus { text-align:center;  }
+#feedStatus .food-badge { font-size:12px; padding:4px 8px; border-radius:22px; }
 #feeding button, #feeding select, #rollFood, #phaseSelect {
   display:flex; gap:8px; align-items:center; justify-content:center;
   color:var(--bone); background:var(--panel-2); border:1px solid var(--line);
   border-radius:10px; font-size:14px; min-height:42px; padding:6px 12px; cursor:pointer;
 }
-#feeding > button, #fatExchange { width:100%; margin-top:8px; }
-#feeding form button { font-size:20px; }
 #feeding #useFat { flex:1; }
 #feeding #clearFood { color:#afc7b9; font-size:12px; background:transparent; }
 #feeding button:hover, #rollFood:hover { border-color:var(--c-growth); }

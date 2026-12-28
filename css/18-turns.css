@@ -57,21 +57,10 @@
 }
 #foodPool:has(:nth-child(16)) .token{width:12px;height:12px;}
 @keyframes mealDrop{from{opacity:0;transform:translateY(-12px) scale(.7)}}
-#powerDialog{
-  width:min(330px,94vw); margin:auto; padding:16px; border-radius:18px;
-  background:var(--panel); border:1px solid var(--line); color:var(--bone);
-}
-#powerDialog::backdrop{background:#050d0ab5;}
-#powerDialog form, #powerOptions button{display:flex;align-items:center;justify-content:space-between;gap:8px;}
-#powerDialog button{
-  color:var(--bone); background:var(--panel-2); border:1px solid var(--line);
-  min-height:42px; border-radius:10px; padding:7px 12px; cursor:pointer;
-}
-#powerDialog form button{font-size:20px;}
-#powerOptions button{width:100%; margin-top:8px; text-align:left; overflow-wrap:anywhere;}
+#powerOptions button{ text-align:left; overflow-wrap:anywhere;}
 #powerOptions button:hover{border-color:var(--c-growth);}
 .food-badge.hungry{border-color:#f88169;color:#ffb39d;}
-#controlsPopup [hidden], #feeding [hidden]{display:none;}
+#inlineActions [hidden]{display:none;}
 #turnMenuHint{font-size:12px;text-align:center;line-height:1.5;color:#adbfaf;}
 @media(max-width:460px){
   .ingame-topbar .room-chip .you{display:none;}

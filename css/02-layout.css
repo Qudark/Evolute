@@ -48,13 +48,6 @@ nav.tabs.bottom-tabs button:disabled{ opacity:.35; cursor:not-allowed; }
 }
 .btn-dots:hover{background:var(--c-growth-soft);border-color:var(--c-growth);color:var(--c-growth);}
 
-.controls-popup{
-  position:absolute;top:calc(100% + 8px);right:0;width:170px;
-  background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px;
-  display:none;flex-direction:column;gap:3px;box-shadow:0 12px 36px rgba(0,0,0,.45);
-  z-index:80;animation:popupIn .2s ease both;
-}
-.controls-popup.open{display:flex;}
 
 .foodbank{display:flex;align-items:center;justify-content:center;gap:8px;padding:4px;}
 .foodbank span{font-size:11px;color:#93a89a;}

@@ -1,3 +1,4 @@
+import { openPanel, closePanel } from './actions.js';
 import { mutate } from './state.js';
 import { now } from '../storage/index.js';
 import { getFace } from '../data/deck.js';
@@ -10,7 +11,7 @@ const el = id => document.getElementById(id);
 
 function play(room,me,action){
   const step = room.game.step;
-  el('powerDialog').close();
+  closePanel('powerActions');
   mutate(r => usePower(r,me.id,step,action,now()));
 }
 
@@ -59,7 +60,7 @@ function showPowers(room,me){
   if (count > 1 && room.game.foodBase > 1){
     row('Все топотуны','Убрать из базы ' + Math.min(count,room.game.foodBase),() => play(room,me,{kind:'stompAll'}));
   }
-  if (!el('powerDialog').open) el('powerDialog').showModal();
+  openPanel('powerActions');
 }
 
 export function renderPowers(room,me){
@@ -73,10 +74,8 @@ export function renderPowers(room,me){
   const button = el('powerButton');
   button.hidden = !acting || !mealPowers(room,me).length;
   button.onclick = () => showPowers(room,me);
-  const dialog = el('powerDialog');
-  if (dialog.open) dialog.close();
   if (!owner) return;
-  el('feeding').close();
+  closePanel('feeding');
   el('turnPrompt').textContent = owner.id === me.id ? 'Что сработает первым?' : 'Выбирает ' + owner.name;
   if (box.hidden) return;
   for (const choice of options){

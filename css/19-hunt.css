@@ -1,7 +1,7 @@
 #huntActions:not([hidden]){
   display:flex; flex-wrap:wrap; justify-content:center; gap:5px;
 }
-#huntActions button, #huntDialog button{
+#huntActions button{
   font:600 13px/1.3 Inter,sans-serif; color:var(--bone); cursor:pointer;
   padding:9px 12px; border-radius:11px; background:var(--panel-2); border:1px solid var(--line);
 }
@@ -9,34 +9,10 @@
   background:linear-gradient(#963e29,#6d2d1c); color:#fff3df; border-color:#d77950;
   box-shadow:0 2px 0 #391d14;
 }
-#huntDialog{
-  width:min(365px,94vw); max-height:85dvh; padding:16px; margin:auto;
-  border-radius:18px; color:var(--bone); background:var(--panel);
-  border:1px solid var(--line); box-shadow:0 20px 50px #0007;
-}
-#huntDialog::backdrop{background:#050d0ac9;}
-#huntDialog header,#huntOptions button{
-  display:flex; align-items:center; justify-content:space-between; gap:12px;
-}
-#huntDialog strong{font:600 21px/1.2 Georgia,serif;}
-#huntDialog #closeHunt{font-size:18px;padding:6px 11px;}
-#huntDialog p,#huntOptions small{font:400 13px/1.4 Inter,sans-serif;color:#b5c9b4;}
-#huntDialog p{margin:10px 0 14px;}
-#huntOptions button{margin:7px 0; min-height:48px; text-align:left; width:100%; overflow-wrap:anywhere;}
-#huntOptions small{display:block;margin-top:3px;font-size:12px;}
-#huntOptions button:disabled{opacity:.6;cursor:default;}
-#huntDialog button:enabled:hover,#huntActions button:hover{border-color:#e6b75d;}
-#huntDialog #backHunt{width:100%;background:transparent;color:#e8cb8b;}
-#huntNotice{
-  position:absolute; top:8%; left:50%; transform:translateX(-50%); width:min(94%,410px);
-  pointer-events:none; z-index:9; text-align:center;
-}
-#huntNotice span{
-  display:block; padding:10px 14px; border-radius:14px; background:#281c12f5;
-  border:1px solid #ab7540; color:#ffdda5; overflow-wrap:anywhere;
-  font:600 13px/1.45 Inter,sans-serif; animation:huntFade 4.5s both;
-}
-@keyframes huntFade{0%,100%{opacity:0}8%,87%{opacity:1}}
+#huntActions button:enabled:hover{border-color:#e6b75d;}
+#huntActions button:disabled{opacity:.45;cursor:default;}
+#huntNotice{color:#ffdda5;overflow-wrap:anywhere;font:600 12px/1.4 Inter,sans-serif;}
+#huntNotice:empty{display:none;}
 @media(max-width:460px){
   #huntActions button{padding:8px 9px;font-size:12px;}
 }

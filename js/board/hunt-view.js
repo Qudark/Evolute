@@ -1,8 +1,10 @@
-import { mutate } from './state.js';
+import { closePanel, openPanel, isOpen } from './actions.js';
+import { focusOpponent } from './opponents-view.js';
+import { mutate, getRoom, myPlayer } from './state.js';
 import { now } from '../storage/index.js';
 import { getFace } from '../data/deck.js';
 import { PHASE, hasProperty } from '../rules/evolution.js';
-import { combatants, defenses, hunterReason, protection } from '../rules/predation.js';
+import { combatants, defenses, hunterReason, protection, hasTarget } from '../rules/predation.js';
 import { playHunt } from '../rules/turns.js';
 import { foodBadge } from './feeding-view.js';
 
@@ -12,18 +14,6 @@ let noticeKey = '';
 function submit(playerId, step, action){
   const die = 1 + Math.floor(Math.random() * 6);
   return mutate(room => playHunt(room,playerId,step,action,now(),die));
-}
-
-function dialog(title, hint, defense = false){
-  const panel = el('huntDialog');
-  el('huntTitle').textContent = title;
-  el('huntHint').textContent = hint;
-  el('huntOptions').replaceChildren();
-  el('backHunt').hidden = true;
-  el('closeHunt').hidden = defense;
-  el('closeHunt').onclick = () => panel.close();
-  panel.oncancel = event => { if (defense) event.preventDefault(); };
-  if (!panel.open) panel.showModal();
 }
 
 function option(title, description, callback, sp){
@@ -37,11 +27,7 @@ function option(title, description, callback, sp){
   }
   button.append(label);
   if (sp) button.append(foodBadge(sp,'preview'));
-  button.disabled = !callback;
-  if (callback) button.onclick = () => {
-    el('huntDialog').close();
-    callback();
-  };
+  button.onclick = callback;
   el('huntOptions').append(button);
 }
 
@@ -49,34 +35,104 @@ function describe(sp){
   return sp.props.map(c => getFace(c).name).join(' · ') || 'Без свойств';
 }
 
-function chooseHunter(room, me){
-  dialog('Выберите хищника','Атака заменяет одну красную фишку. Каждый хищник может атаковать один раз за ход.');
-  me.table.forEach((sp,i) => {
-    if (!hasProperty(sp,'predator')) return;
-    const reason = hunterReason(room,me,sp);
-    option('Вид ' + (i + 1),reason || describe(sp),reason ? null : () => chooseTarget(room,me,sp),sp);
-  });
+let hunterUid = null;
+const targets = new Map();
+const reasons = new Map();
+
+function hunters(room,me){
+  return me.table.filter(sp => !hunterReason(room,me,sp) && hasTarget(room,sp));
 }
 
-function chooseTarget(room, me, hunter){
-  const step = room.game.step;
-  dialog('Выберите добычу','Вид ' + (me.table.indexOf(hunter) + 1) + ' атакует. Нажмите на цель, чтобы начать охоту.');
-  el('backHunt').hidden = false;
-  el('backHunt').onclick = () => chooseHunter(room,me);
-  let count = 0;
-  for (const owner of [...room.players.filter(p => p !== me), me]){
-    owner.table.forEach((target,i) => {
-      if (target === hunter) return;
-      const reason = protection(room,hunter,owner,target);
-      const title = (owner === me ? 'Свой вид ' : owner.name + ' · вид ') + (i + 1);
-      const warning = hasProperty(target,'poisonous') ? '☠ Яд убьёт хищника в конце кормления. ' : '';
-      if (!reason) count++;
-      option(title,reason || warning + describe(target),reason ? null : () => submit(me.id,step,{
-        kind:'attack', hunterUid:hunter.card.uid, ownerId:owner.id, targetUid:target.card.uid,
-      }),target);
-    });
+function clearMarks(){
+  targets.clear();
+  reasons.clear();
+  el('playerTable').classList.remove('selecting-hunt');
+  for (const card of document.querySelectorAll('.species[data-hunt]')){
+    card.removeAttribute('data-hunt');
+    card.removeAttribute('data-warning');
+    card.removeAttribute('aria-label');
+    card.removeAttribute('tabindex');
+    card.removeAttribute('role');
   }
-  if (!count) el('huntHint').textContent = 'Доступной добычи нет. Можно выбрать другого хищника.';
+}
+
+function select(hunter){
+  hunterUid = hunter?.card.uid;
+  openPanel('huntSelection',clearMarks);
+  refreshHunt(getRoom(),myPlayer(),true);
+}
+
+export function refreshHunt(room,me,focus = false){
+  clearMarks();
+  const {hunt,step} = room.game;
+  const selecting = isOpen('huntSelection');
+  if (!selecting && !hunt) return;
+  const available = selecting ? hunters(room,me) : [];
+  if (selecting && !available.length) return closePanel('huntSelection');
+  const hunter = available.find(sp => sp.card.uid === hunterUid);
+  el('playerTable').classList.add('selecting-hunt');
+  if (selecting){
+    el('backHunt').hidden = !hunter || available.length < 2;
+    el('huntHint').textContent = hunter
+      ? 'Хищник ' + (me.table.indexOf(hunter)+1) + ' · выберите добычу'
+      : 'Выберите подсвеченного хищника';
+  }
+  let firstOpponent;
+  for (const card of document.querySelectorAll('.game-table .species')){
+    const {zonePlayer,speciesUid:uid} = card.dataset;
+    const owner = room.players.find(p => p.id === zonePlayer);
+    const sp = owner?.table.find(s => s.card.uid === uid);
+    if (!sp) continue;
+    if (uid === hunt?.hunterUid || sp === hunter){
+      card.dataset.hunt = 'active';
+    } else if (hunt){
+      if (uid === hunt.targetUid) card.dataset.hunt = 'defending';
+    } else if (!hunter && available.includes(sp)){
+      card.dataset.hunt = 'hunter';
+      targets.set(card, () => select(sp));
+    } else if (!hunter && owner === me && hasProperty(sp,'predator')){
+      reasons.set(card,hunterReason(room,me,sp) || 'Нет доступной добычи');
+    } else if (hunter){
+      const reason = protection(room,hunter,owner,sp);
+      if (reason){
+        reasons.set(card,reason);
+        continue;
+      }
+      card.dataset.hunt = 'prey';
+      if (owner !== me) firstOpponent ??= owner.id;
+      const warning = [owner === me && 'Свой',hasProperty(sp,'poisonous') && '☠ Яд'].filter(Boolean).join(' · ');
+      if (warning) card.dataset.warning = warning;
+      targets.set(card, () => {
+        closePanel('huntSelection');
+        submit(me.id,step,{kind:'attack',hunterUid:hunter.card.uid,ownerId:owner.id,targetUid:uid});
+      });
+    }
+    if (targets.has(card)){
+      card.tabIndex = 0;
+      card.setAttribute('role','button');
+      card.setAttribute('aria-label',[hunter ? 'Атаковать' : 'Выбрать',owner.name,
+        'вид ' + (owner.table.indexOf(sp)+1),describe(sp),card.dataset.warning].filter(Boolean).join(' · '));
+    }
+  }
+  if (focus && firstOpponent) focusOpponent(firstOpponent);
+}
+
+export function setupHunt(){
+  el('backHunt').onclick = () => select(null);
+  function pick(event){
+    if (!isOpen('huntSelection') && !getRoom()?.game?.hunt) return;
+    const card = event.target.closest('.species');
+    if (!card) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (reasons.has(card)) el('huntHint').textContent = reasons.get(card);
+    else targets.get(card)?.();
+  }
+  const table = document.querySelector('.game-table');
+  table.addEventListener('click',pick,true);
+  table.addEventListener('keydown', event => {
+    if (event.key === 'Enter' || event.key === ' ') pick(event);
+  },true);
 }
 
 function defend(room, me){
@@ -87,7 +143,9 @@ function defend(room, me){
   const title = 'Защитите вид ' + (me.table.indexOf(target) + 1);
   const attackerName = attacker.name + ' · вид ' + (attacker.table.indexOf(hunter) + 1);
   const result = hunt.die ? 'Выпало ' + hunt.die + '. Убежать не удалось. ' : '';
-  dialog(title,result + 'Атакует ' + attackerName + '. Выберите защиту.',true);
+  el('huntTitle').textContent = title + ' · ' + result + 'Атакует ' + attackerName;
+  el('huntOptions').replaceChildren();
+  openPanel('defense');
   for (const choice of defenses(room)){
     const send = () => submit(me.id,step,choice);
     if (choice.kind === 'fast'){
@@ -106,23 +164,27 @@ function defend(room, me){
 
 export function renderHunt(room,me){
   const g = room.game;
-  const panel = el('huntDialog');
+
   const acting = g.phase === PHASE.FEEDING && me.id === g.activePlayerId && !g.hunt && !g.pendingPairs.length;
   el('huntButton').hidden = !acting || !me.table.some(sp => hasProperty(sp,'predator'));
   el('passHunt').hidden = !!g.foodBase;
-  el('huntButton').onclick = () => chooseHunter(room,me);
+  const available = acting ? hunters(room,me) : [];
+  el('huntButton').disabled = !available.length;
+  el('huntButton').onclick = () => select(available.length === 1 ? available[0] : null);
   el('passHunt').onclick = () => submit(me.id,g.step,{kind:'pass'});
-  if (g.hunt){
-    el('feeding').close();
-  }
   if (g.hunt?.ownerId === me.id && defenses(room).length) defend(room,me);
-  else if (panel.open) panel.close();
+  else closePanel('defense');
 
   const event = g.lastHunt;
-  if (!event || noticeKey === room.code + event.at) return;
+  if (!event || g.hunt || g.phase !== PHASE.FEEDING){
+    el('huntNotice').textContent = '';
+    return;
+  }
+  if (noticeKey === room.code + event.at) return;
   noticeKey = room.code + event.at;
   if (now() - event.at > 5000) return;
-  const notice = document.createElement('span');
-  notice.textContent = event.text;
-  el('huntNotice').replaceChildren(notice);
+  el('huntNotice').textContent = event.text;
+  setTimeout(() => {
+    if (noticeKey === room.code + event.at) el('huntNotice').textContent = '';
+  },4000);
 }

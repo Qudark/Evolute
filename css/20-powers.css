@@ -24,8 +24,6 @@
 .power-used{filter:grayscale(1);}
 .power-used>*{opacity:.62;}
 .power-used::before{content:'✓';font:bold 12px/1 sans-serif;color:white;flex:none;}
-#powerDialog{overflow-wrap:anywhere;}
-#powerDialog form{gap:12px;}
 #powerOptions button{display:block;line-height:1.3;}
 #powerOptions small{display:block;color:#aec3ae;margin-top:3px;}
 #powerOptions button:disabled{opacity:.55;cursor:default;}

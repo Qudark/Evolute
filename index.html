@@ -10,28 +10,26 @@
 <!-- Стили разбиты по экранам/блокам — порядок важен только
      для 01-tokens.css (переменные) и 12-animations.css (общие
      keyframes), которые нужны остальным файлам. -->
-<link rel="stylesheet" href="css/01-tokens.css?v=20261228a">
-<link rel="stylesheet" href="css/02-layout.css?v=20261228a">
-<link rel="stylesheet" href="css/03-home.css?v=20261228a">
-<link rel="stylesheet" href="css/04-lobby.css?v=20261228a">
-<link rel="stylesheet" href="css/05-catalog.css?v=20261228a">
-<link rel="stylesheet" href="css/06-phasebar.css?v=20261228a">
-<link rel="stylesheet" href="css/07-game-table.css?v=20261228b">
-<link rel="stylesheet" href="css/08-player-area.css?v=20261228a">
-<link rel="stylesheet" href="css/09-deck-discard.css?v=20261228a">
-<link rel="stylesheet" href="css/10-cards.css?v=20261228a">
-<link rel="stylesheet" href="css/11-misc.css?v=20261228a">
-<link rel="stylesheet" href="css/12-animations.css?v=20261228a">
-<link rel="stylesheet" href="css/13-hand.css?v=20261228a">
-<link rel="stylesheet" href="css/14-facepopup.css?v=20261228a">
-<link rel="stylesheet" href="css/15-species-popup.css?v=20261228a">
-<link rel="stylesheet" href="css/16-pairpopup.css?v=20261228a">
-<link rel="stylesheet" href="css/17-feeding.css?v=20261228a">
-<link rel="stylesheet" href="css/18-turns.css?v=20261228a">
-<link rel="stylesheet" href="css/19-hunt.css?v=20261228a">
-<link rel="stylesheet" href="css/20-powers.css?v=20261228a">
-<link rel="stylesheet" href="css/21-endgame.css?v=20261228a">
-<link rel="stylesheet" href="css/22-compact.css?v=20261228b">
+<link rel="stylesheet" href="css/01-tokens.css?v=20261228c">
+<link rel="stylesheet" href="css/02-layout.css?v=20261228c">
+<link rel="stylesheet" href="css/03-home.css?v=20261228c">
+<link rel="stylesheet" href="css/04-lobby.css?v=20261228c">
+<link rel="stylesheet" href="css/05-catalog.css?v=20261228c">
+<link rel="stylesheet" href="css/06-phasebar.css?v=20261228c">
+<link rel="stylesheet" href="css/07-game-table.css?v=20261228c">
+<link rel="stylesheet" href="css/08-player-area.css?v=20261228c">
+<link rel="stylesheet" href="css/09-deck-discard.css?v=20261228c">
+<link rel="stylesheet" href="css/10-cards.css?v=20261228c">
+<link rel="stylesheet" href="css/11-misc.css?v=20261228c">
+<link rel="stylesheet" href="css/12-animations.css?v=20261228c">
+<link rel="stylesheet" href="css/13-hand.css?v=20261228c">
+<link rel="stylesheet" href="css/17-feeding.css?v=20261228c">
+<link rel="stylesheet" href="css/18-turns.css?v=20261228c">
+<link rel="stylesheet" href="css/19-hunt.css?v=20261228c">
+<link rel="stylesheet" href="css/20-powers.css?v=20261228c">
+<link rel="stylesheet" href="css/21-endgame.css?v=20261228c">
+<link rel="stylesheet" href="css/22-compact.css?v=20261228c">
+<link rel="stylesheet" href="css/23-actions.css?v=20261228c">
 
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -119,18 +117,6 @@
         <div class="turn-chip" id="turnChip" style="display:none;"></div>
         <div class="controls-block">
           <button class="btn-dots" id="menuDots" title="Кормовая база и фаза"><i class="token red"></i><span id="bankTotal">0</span> ⋮</button>
-          <div class="controls-popup" id="controlsPopup">
-            <div class="foodbank">
-              <span>Корм</span>
-              <button id="foodMinus">−</button>
-              <span id="foodCount">0</span>
-              <button id="foodPlus">+</button>
-            </div>
-            <button id="rollFood">🎲 Бросить кубики</button>
-            <span id="rollResult"></span>
-            <span id="turnMenuHint" hidden></span>
-            <select id="phaseSelect" aria-label="Фаза хода"></select>
-          </div>
         </div>
       </div>
 
@@ -142,9 +128,18 @@
 
       <!-- Игровой стол: строго сверху вниз — соперники, пустая
            зона стола (колода / сброс), затем сам игрок. -->
+      <section hidden id="scoreScreen" aria-labelledby="winnerName">
+        <div id="scoreTitle"></div>
+        <div class="victory-mark" aria-hidden="true">🏆</div>
+        <h2 id="winnerName"></h2>
+        <p id="winnerReason"></p>
+        <ol id="scoreList"></ol>
+        <header>
+          <button id="backToTable">К столу</button>
+          <button id="scoreHome" type="button">В меню</button>
+        </header>
+      </section>
       <div class="game-table">
-          <div id="huntNotice" role="status"></div>
-
         <!-- Зона 1 — соперники. Имя текущего соперника в режиме
              карусели (телефон) и кнопки ‹ › лежат ВНЕ скроллящейся
              части (.opponent-scroll) — прямыми детьми самой
@@ -168,6 +163,49 @@
 
         <!-- Зона 2 — пустой стол: сброс слева, колода справа -->
         <div class="mid-zone">
+          <div id="inlineActions" hidden>
+            <section id="tableSettings" hidden>
+              <header><strong>Кормовая база</strong><button data-cancel>Готово</button></header>
+              <div class="foodbank">
+                <span>Корм</span>
+                <button id="foodMinus">−</button>
+                <span id="foodCount">0</span>
+                <button id="foodPlus">+</button>
+              </div>
+              <button id="rollFood">🎲 Бросить кубики</button>
+              <span id="rollResult"></span>
+              <span id="turnMenuHint" hidden></span>
+              <select id="phaseSelect" aria-label="Фаза хода"></select>
+            </section>
+            <section id="cardChoice" hidden>
+              <header><strong id="choiceTitle"></strong><button data-cancel>Отмена</button></header>
+              <div id="cardOptions"></div>
+            </section>
+            <section id="huntSelection" hidden>
+              <strong id="huntHint" aria-live="polite"></strong>
+              <button id="backHunt" hidden>Сменить хищника</button>
+              <button data-cancel>Отмена</button>
+            </section>
+            <section id="defense" hidden>
+              <header><strong id="huntTitle"></strong></header>
+              <div id="huntOptions"></div>
+            </section>
+            <section hidden id="powerActions" aria-labelledby="powerTitle">
+              <header><strong id="powerTitle"></strong><button data-cancel>Готово</button></header>
+              <div id="powerOptions"></div>
+            </section>
+            <section hidden id="feeding" aria-labelledby="feedingTitle">
+              <header><strong id="feedingTitle">Питание</strong><button data-cancel>Готово</button></header>
+              <div id="feedStatus" aria-live="polite"></div>
+              <button id="takeRed"><i class="token red"></i>Из базы · <span id="feedBank"></span></button>
+              <button id="takeBlue"><i class="token blue"></i>Дополнительная еда</button>
+              <div id="fatExchange">
+                <select id="fatAmount" aria-label="Количество фишек жира"></select>
+                <button id="useFat"><i class="token yellow"></i>Жир → еда<i class="token blue"></i></button>
+              </div>
+              <button id="clearFood">Снять еду, оставить жир</button>
+            </section>
+          </div>
           <div class="event-line"></div>
           <div id="phaseCue" role="status"></div>
 
@@ -192,6 +230,7 @@
               <button id="passHunt" hidden>Пас</button>
             </div>
             <div id="turnDetail"></div>
+            <div id="huntNotice" role="status"></div>
             <div id="foodTip" hidden>Нажмите на вид</div>
           </div>
           <div class="deck-slot">
@@ -228,59 +267,6 @@
   <button data-view="game" id="navGame" disabled><span class="tab-icon">🎲</span>Стол</button>
 </nav>
 
-<!-- Попап выбора стороны двусторонней карты (напр. «Паразит / Хищник»),
-     показывается в момент розыгрыша карты как свойства. -->
-<div class="face-popup" id="facePopup">
-  <div class="face-popup-box"></div>
-</div>
-
-<!-- Маленький попап над конкретным видом на столе (зажать вид →
-     появляется прямо над ним) — сброс вида в отбой, см.
-     board/species-popup.js. Не на весь экран, в отличие от facePopup
-     выше — просто position:fixed, координаты выставляет JS. -->
-<div class="species-popup" id="speciesPopup"></div>
-<dialog id="scoreDialog" aria-labelledby="winnerName">
-  <div id="scoreTitle"></div>
-  <div class="victory-mark" aria-hidden="true">🏆</div>
-  <h2 id="winnerName"></h2>
-  <p id="winnerReason"></p>
-  <ol id="scoreList"></ol>
-  <form method="dialog">
-    <button type="submit">К столу</button>
-    <button id="scoreHome" type="button">В меню</button>
-  </form>
-</dialog>
-<dialog id="huntDialog" aria-labelledby="huntTitle">
-  <header><strong id="huntTitle"></strong><button id="closeHunt" aria-label="Закрыть">×</button></header>
-  <p id="huntHint"></p>
-  <div id="huntOptions"></div>
-  <button id="backHunt" hidden>← Выбрать другого хищника</button>
-</dialog>
-<dialog id="powerDialog" aria-labelledby="powerTitle">
-  <form method="dialog"><strong id="powerTitle"></strong><button aria-label="Закрыть">×</button></form>
-  <div id="powerOptions"></div>
-</dialog>
-<dialog id="feeding" aria-labelledby="feedingTitle">
-  <form method="dialog"><strong id="feedingTitle">Питание</strong><button aria-label="Закрыть">×</button></form>
-  <div id="feedStatus" aria-live="polite"></div>
-  <button id="takeRed"><i class="token red"></i>Из базы · <span id="feedBank"></span></button>
-  <button id="takeBlue"><i class="token blue"></i>Дополнительная еда</button>
-  <div id="fatExchange">
-    <select id="fatAmount" aria-label="Количество фишек жира"></select>
-    <button id="useFat"><i class="token yellow"></i>Жир → еда<i class="token blue"></i></button>
-  </div>
-  <button id="clearFood">Снять еду, оставить жир</button>
-</dialog>
-
-<!-- Попап парной карты Симбиоза — выбор, какая из двух сторон
-     щели (см. board/species-view.js/buildGap) станет симбионтом.
-     Взаимодействие/Сотрудничество кладутся в щель вообще без
-     попапа. См. board/pair-choice-popup.js. Устроен как facePopup
-     выше. -->
-<div class="pair-popup" id="pairPopup">
-  <div class="pair-popup-box"></div>
-</div>
-
-<script type="module" src="js/main.js?v=20261228b"></script>
+<script type="module" src="js/main.js?v=20261228c"></script>
 </body>
 </html>
