@@ -7,7 +7,8 @@ function fixture(n = 3, rng = () => 0){
   const players = Array.from({length:n}, (_, i) => ({
     id:'p' + i, table:[{card:{uid:'v' + i}}],
   }));
-  const room = normalizeRoom({players});
+  const deck = Array.from({length:84},(_,i) => ({uid:'deck'+i}));
+  const room = normalizeRoom({players,deck});
   startTurns(room, 10, rng);
   return room;
 }
@@ -69,13 +70,15 @@ test('Ход по кругу, пропуск сытых и защита от п�
   assert.equal(r.game.round,2);
   assert.equal(r.foodCount,9);
   takeFood(r,'p1','v1',step+3,5300);
+  assert.equal(r.game.phase,PHASE.EXTINCTION);
+  tick(r,r.game.step,transitionAt(r));
   assert.equal(r.game.turn,2);
   assert.equal(r.game.phase,PHASE.DEVELOPMENT);
   assert.equal(r.game.foodBase,0);
   assert.deepEqual(r.game.passed,[]);
 });
 
-test('Последняя фишка, отметка голода, сохранение жира и смена первого', () => {
+test('Последняя фишка, вымирание, сохранение жира и смена первого', () => {
   const r = fixture(2);
   const sp = r.players[0].table[0];
   sp.props.push({typeId:'big_fat',face:1});
@@ -84,13 +87,14 @@ test('Последняя фишка, отметка голода, сохране
   roll(r);
   setFoodBase(r,1);
   takeFood(r,'p0','v0',r.game.step,5000);
+  tick(r,r.game.step,transitionAt(r));
   assert.equal(r.game.activePlayerId,'p1');
   assert.equal(r.game.turn,2);
   assert.equal(sp.food,0);
   assert.equal(sp.fat,1);
   assert.deepEqual(sp.usedProps,[]);
-  assert.equal(sp.wasHungry,false);
-  assert.equal(r.players[1].table[0].wasHungry,true);
+  assert.equal(r.players[1].table.length,0);
+  assert.equal(r.players[1].discard[0].uid,'v1');
   assert.equal(r.foodCount,0);
   roll(r);
   assert.equal(r.game.phase,PHASE.FEEDING);
@@ -116,9 +120,11 @@ test('Пустой стол и ручной сброс активного жив
   assert.equal(r.game.activePlayerId,'p1');
   r.players[1].table = [];
   tick(r,r.game.step,transitionAt(r));
+  tick(r,r.game.step,transitionAt(r));
   assert.equal(r.game.turn,2);
   roll(r);
   assert.equal(transitionAt(r),20 + ROLL_MS + EMPTY_MS);
+  tick(r,r.game.step,transitionAt(r));
   tick(r,r.game.step,transitionAt(r));
   assert.equal(r.game.turn,3);
 });

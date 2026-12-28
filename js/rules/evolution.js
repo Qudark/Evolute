@@ -396,6 +396,8 @@ export function defaultGameState(room){
     isLastTurn: false,
     finished: false,
     scores: null,
+    winners: [],
+    lastDeal: [],
     log: [],
   };
 }
@@ -449,6 +451,8 @@ export function normalizeRoom(room){
     isLastTurn: !!g.isLastTurn,
     finished: !!g.finished,
     scores: Array.isArray(g.scores) ? g.scores : null,
+    winners: Array.isArray(g.winners) ? g.winners : [],
+    lastDeal: Array.isArray(g.lastDeal) ? g.lastDeal : [],
     log: Array.isArray(g.log)
       ? g.log.filter(e => e && typeof e === 'object').slice(-LOG_LIMIT)
       : [],

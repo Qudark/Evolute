@@ -13,10 +13,6 @@ export function foodBadge(sp, owner){
   const badge = document.createElement(mine ? 'button' : 'span');
   const room = getRoom();
   badge.className = 'food-badge';
-  if (sp.wasHungry && room.game.phase === PHASE.DEVELOPMENT){
-    badge.classList.add('hungry');
-    badge.append('⚠');
-  }
   badge.classList.toggle('fed', isFed(room, sp));
   const capacity = fatCapacity(sp);
   const red = sp.food - sp.blueFood;
@@ -35,7 +31,6 @@ export function foodBadge(sp, owner){
   if (sp.poisoned) badge.append(' ☠');
   badge.title = (mine ? 'Кормить · ' : '') + 'Еда ' + sp.food + '/' + need +
     ' · красных ' + red + ', синих ' + sp.blueFood + ' · жир ' + sp.fat + '/' + capacity;
-  if (badge.classList.contains('hungry')) badge.title += ' · Недокормлен в прошлом ходу';
   badge.setAttribute('aria-label', badge.title);
   if (mine){
     // Не запускать перетаскивание и долгое нажатие на вид.

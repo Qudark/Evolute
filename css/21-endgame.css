@@ -1,0 +1,47 @@
+/* Вымирание и итоги партии */
+.ingame-topbar .turn-chip.last-turn{
+  color:#ffe0a0; border-color:#c18b42; background:#3b2817;
+}
+.species.dying .minicard{
+  outline:2px solid #dd7654; outline-offset:2px;
+  animation:extinction 2.9s ease-in-out both;
+}
+.species.dying .food-badge{border-color:#d76044; color:#ffab94;}
+.species.dying .food-badge::before{content:'×';color:#ff7958;font-size:15px;}
+@keyframes extinction{
+  from{filter:none}
+  45%{filter:grayscale(1);opacity:.75}
+  to{filter:grayscale(1);transform:translateY(7px) scale(.92);opacity:.34}
+}
+@media(prefers-reduced-motion:reduce){.species.dying .minicard{animation:none;filter:grayscale(1);}}
+#dealSummary{color:#cce7ba;font-size:12px;}
+#drawPile.empty-deck{
+  display:grid; place-items:center; color:#a1b7a0; font-size:11px;
+  border:1px dashed #425948; border-radius:10px;
+}
+#scoreDialog{
+  width:min(440px,94vw); max-height:90dvh; margin:auto; padding:clamp(14px,4vw,24px);
+  color:var(--bone); border:1px solid #77643b; border-radius:24px;
+  background:radial-gradient(ellipse at top,#314732,transparent 60%),#101e16;
+  box-shadow:0 26px 90px #0009; text-align:center;
+}
+#scoreDialog::backdrop{background:#040e0ad1;backdrop-filter:blur(4px);}
+#scoreTitle{font:12px 'IBM Plex Mono',monospace;letter-spacing:1px;text-transform:uppercase;color:#d3caac;}
+.victory-mark{font-size:42px;margin:16px 0 8px;}
+#winnerName{margin:0;font:600 clamp(24px,6vw,32px)/1.12 Georgia,serif;color:#ffdb8e;overflow-wrap:anywhere;}
+#winnerReason{font-size:14px;margin:7px 0 18px;color:#deecdc;}
+#scoreList{list-style:none;margin:0;padding:0;display:grid;gap:8px;text-align:left;}
+#scoreList li{
+  display:grid; align-items:center; grid-template-columns:1fr auto; gap:5px 10px;
+  background:#0b150f80; border:1px solid var(--line); border-radius:14px; padding:10px 13px;
+}
+#scoreList .winner{border-color:#b99b51;background:#4e3d184d;}
+#scoreList strong{overflow-wrap:anywhere;font-size:15px;}
+#scoreList b{font:700 23px/1.1 'IBM Plex Mono',monospace;color:#f3cd78;}
+#scoreList span{grid-column:1/-1;font:12px/1.5 Inter,sans-serif;color:#bbcebf;}
+#scoreDialog form{display:flex;gap:10px;margin-top:18px;}
+#scoreDialog button,#showScores{
+  flex:1;min-height:42px;padding:0 16px;border-radius:12px;cursor:pointer;
+  background:#ecc77b;color:#272310;border:1px solid #f2d394;font-weight:700;
+}
+#scoreDialog #scoreHome{background:var(--panel-2);color:var(--bone);border-color:#51644e;}

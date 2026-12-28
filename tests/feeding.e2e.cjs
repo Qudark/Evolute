@@ -54,11 +54,15 @@ async function turns(a,b){
     await Promise.all(pages.map(p => p.waitForFunction(left =>
       document.querySelectorAll('#foodPool i').length === left, n - 1)));
   }
+  await phase(3);
+  await shot('extinction');
   await phase(0);
   assert.notEqual(await current(), first);
   for (const p of pages){
     assert.equal(await p.getAttribute('#turnChip', 'data-turn'), '2');
-    assert.equal(await p.locator('.species .hungry').count(),10-count);
+    assert.equal(await p.locator('.species').count(),count);
+    const hands = await p.evaluate(() => window.testRoomState().players.map(p => [p.hand.length,p.table.length]));
+    for (const [hand,table] of hands) assert.equal(hand,table+2);
     assert.equal(await p.textContent('#bankTotal'),'0');
   }
   await shot('next');
@@ -189,6 +193,89 @@ async function powers(a,b){
   assert.deepEqual(result,[true,3,2,1,1,1,0,0]);
 }
 
+async function endgame(a,b,testRoom){
+  const pages = [a,b];
+  const phase = n => Promise.all(pages.map(p => p.waitForSelector('#turnChip[data-phase="' + n + '"]')));
+  const shot = async name => {
+    if (process.env.EVO_SHOT) await a.screenshot({path:process.env.EVO_SHOT.replace('.png','-' + name + '.png')});
+  };
+  // Подготовить только предпоследнее кормление с тремя картами в колоде.
+  await a.evaluate(async () => {
+    const {mutate} = await import('./js/board/state.js');
+    const {buildDeck} = await import('./js/data/deck.js');
+    const {setPhase,setFoodBase} = await import('./js/rules/evolution.js');
+    await mutate(r => {
+      const deck = buildDeck();
+      const [p,q] = r.players;
+      const fast = deck.splice(deck.findIndex(c => c.typeId === 'fast'),1)[0];
+      p.table = [{card:deck.pop(),props:[fast]}, {card:deck.pop()}];
+      q.table = [{card:deck.pop(),food:1}];
+      p.hand = []; q.hand = [];
+      r.deck = deck.splice(0,3);
+      p.discard = deck.splice(0,38);
+      q.discard = deck;
+      setPhase(r,2);
+      setFoodBase(r,1);
+      Object.assign(r.game,{firstPlayerId:q.id,activePlayerId:p.id,feedingFirstId:p.id,diceTotal:1,step:40});
+    });
+  });
+  await phase(2);
+  await a.tap('#foodPool');
+  await a.locator('.needs-food').first().tap();
+  await phase(3);
+  assert.equal(await b.locator('.opponent-species.dying').count(),1);
+  await shot('extinction');
+  await phase(0);
+  for (const p of pages){
+    const data = await p.evaluate(() => {
+      const {game:g,deck,players:[a,b]} = window.testRoomState();
+      return [g.turn,g.isLastTurn,g.firstPlayerId === a.id,deck.length,a.hand.length,b.hand.length,a.discard.length];
+    });
+    assert.deepEqual(data,[2,true,true,0,1,2,39]);
+    await p.waitForSelector('#turnChip.last-turn');
+  }
+  await shot('last');
+  await a.tap('#readyTurn');
+  await b.click('#readyTurn');
+  await phase(1);
+  await phase(2);
+  for (let i=0;i<2;i++){
+    const active = await a.locator('#turnChip.my-turn').count() ? a : b;
+    const step = await active.evaluate(() => window.testRoomState().game.step);
+    await active.click('#foodPool');
+    await active.click('.needs-food');
+    await Promise.all(pages.map(p => p.waitForFunction(s => window.testRoomState().game.step > s,step)));
+  }
+  await phase(3);
+  for (const p of pages){
+    await p.waitForSelector('#scoreDialog[open]');
+    assert.equal(await p.textContent('#winnerName'),'EvoA');
+    assert.deepEqual(await p.locator('#scoreList b').allTextContents(),['3','2']);
+    assert.ok(await p.evaluate(() => document.querySelector('#scoreDialog').scrollWidth <= innerWidth));
+  }
+  await shot('scores');
+  await a.tap('#scoreDialog button[type="submit"]');
+  await a.tap('#showScores');
+  await a.waitForSelector('#scoreDialog[open]');
+  const raw = await b.evaluate(async code =>
+    (await firebase.database().ref('evo_room_' + code).get()).val(),testRoom.code);
+  assert.equal(raw.game.finished,true);
+  assert.deepEqual(raw.game.winners,[raw.players[0].id]);
+  assert.deepEqual(raw.game.scores.map(row => row.total),[3,2]);
+  await b.reload({waitUntil:'domcontentloaded',timeout:90000});
+  await b.fill('#joinCode',testRoom.code);
+  await b.fill('#joinName','EvoB');
+  await b.click('#btnJoin');
+  await b.waitForSelector('#scoreDialog[open]');
+  assert.deepEqual(await b.locator('#scoreList b').allTextContents(),['3','2']);
+  await b.evaluate(async () => {
+    const {mutate} = await import('./js/board/state.js');
+    await mutate(r => { r.players[0].table = []; });
+  });
+  assert.equal(await b.evaluate(async () =>
+    (await import('./js/board/state.js')).getRoom().players[0].table.length),1);
+}
+
 async function run(){
   const browser = await chromium.launch({ executablePath: process.env.EVO_BROWSER });
   const errors = [];
@@ -249,6 +336,12 @@ async function run(){
     await a.click('#btnStart');
     await b.waitForSelector('#turnChip');
     await a.waitForSelector('#turnChip');
+    if (process.argv.includes('--endgame')){
+      await endgame(a,b,testRoom);
+      assert.deepEqual(errors, []);
+      console.log('PASS extinction, deal, last turn, results, Firebase');
+      return;
+    }
     if (process.argv.includes('--powers')){
       await powers(a,b);
       assert.deepEqual(errors, []);

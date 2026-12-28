@@ -128,6 +128,7 @@ test('Отравленный хищник погибает при смене х�
   assert.equal(a.table[1].blueFood,1);
   assert.equal(b.table[0].blueFood,0);
   takeFood(room,'b','second',room.game.step,6000);
+  tick(room,room.game.step,transitionAt(room));
   assert.equal(room.game.turn,2);
   assert.equal(a.table.length,1);
   assert.equal(a.discard.length,2);
@@ -144,6 +145,7 @@ test('После последней фишки можно охотиться и�
     assert.ok(canHunt(room,a));
     assert.equal(transitionAt(room),null);
     assert.ok(play(room,action));
+    tick(room,room.game.step,transitionAt(room));
     assert.equal(room.game.turn,2);
   }
 });

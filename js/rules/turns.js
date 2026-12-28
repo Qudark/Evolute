@@ -1,12 +1,14 @@
 import {
   PHASE, isFed, nextPlayerId, playerById, turnOrderIds, setFoodBase, setPhase,
 } from './evolution.js';
-import { applyRoll, applyPair, canReceive, clearFood, convertFat, feed, pairChoices, prepareRoll } from './feeding.js';
+import { applyRoll, applyPair, canReceive, convertFat, feed, pairChoices, prepareRoll } from './feeding.js';
 import { applyPower, mealPowers } from './powers.js';
-import { beginHunt, canHunt, defend, defenses, discardAnimal } from './predation.js';
+import { beginHunt, canHunt, defend, defenses } from './predation.js';
+import { resolveExtinction } from './extinction.js';
 
 export const ROLL_MS = 4200;
 export const EMPTY_MS = 2000;
+export const EXTINCTION_MS = 3200;
 
 function pick(ids, rng){
   return ids[Math.floor(rng() * ids.length)];
@@ -62,16 +64,9 @@ function eligible(room){
 }
 
 function nextTurn(room, now){
-  for (const player of room.players){
-    for (const sp of player.table.filter(s => s.poisoned)) discardAnimal(player,sp.card.uid);
-    for (const sp of player.table){
-      sp.wasHungry = !isFed(room, sp);
-      clearFood(sp);
-      sp.usedProps = [];
-    }
-  }
+  resolveExtinction(room);
+  if (room.game.finished) return;
   const first = nextPlayerId(room, room.game.firstPlayerId);
-  setFoodBase(room, 0);
   enterPhase(room, PHASE.DEVELOPMENT, now);
   Object.assign(room.game, {
     turn:room.game.turn + 1, firstPlayerId:first, activePlayerId:first,
@@ -99,14 +94,16 @@ function advanceFeeding(room, now){
     return;
   }
   // База исчерпана или все сыты и запасы заполнены.
-  nextTurn(room, now);
+  setFoodBase(room, 0);
+  enterPhase(room, PHASE.EXTINCTION, now);
 }
 
 // Общий срок перехода позволяет любому клиенту продолжить партию после
 // перезагрузки или ухода создателя комнаты.
 export function transitionAt(room){
   const g = room.game;
-  if (!g.autoTurns) return null;
+  if (!g.autoTurns || g.finished) return null;
+  if (g.phase === PHASE.EXTINCTION) return g.phaseStartedAt + EXTINCTION_MS;
   if (g.phase === PHASE.FOOD_BASE) return g.phaseStartedAt + ROLL_MS;
   if (g.hunt) return defenses(room).length ? null : 0;
   if (g.pendingPairs.length) return pairChoices(room).length > 1 ? null : 0;
@@ -119,7 +116,9 @@ export function transitionAt(room){
 export function tick(room, step, now, rng = Math.random){
   const deadline = transitionAt(room);
   if (room.game.step !== step || deadline === null || now < deadline) return;
-  if (room.game.phase === PHASE.FOOD_BASE){
+  if (room.game.phase === PHASE.EXTINCTION){
+    nextTurn(room,now);
+  } else if (room.game.phase === PHASE.FOOD_BASE){
     const ids = eligible(room);
     const first = ids.length ? pick(ids, rng) : room.game.firstPlayerId;
     setFoodBase(room, room.game.diceTotal);

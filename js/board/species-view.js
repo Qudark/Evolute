@@ -16,13 +16,19 @@ import { getFace } from '../data/deck.js';
 import { getRoom } from './state.js';
 import { powerUsed } from '../rules/powers.js';
 import { pairUsed } from '../rules/feeding.js';
-import { getPropertyKey } from '../rules/evolution.js';
+import { getPropertyKey, PHASE } from '../rules/evolution.js';
+import { dies } from '../rules/extinction.js';
 import { foodBadge } from './feeding-view.js';
 
 export function createSpeciesCard(sp, idx, playerId, owner){
   const props = sp.props || [];
   const wrap = document.createElement('div');
   wrap.className = 'species ' + (owner === 'player' ? 'player-species' : 'opponent-species');
+  const room = getRoom();
+  if (room.game.autoTurns && room.game.phase === PHASE.EXTINCTION && !room.game.finished && dies(room,sp)){
+    wrap.classList.add('dying');
+    wrap.title = sp.poisoned ? 'Отравление' : 'Не хватило еды';
+  }
   markDropzone(wrap, { zoneType: 'attach', zonePlayer: playerId, zoneSpecies: idx, speciesUid: sp.card.uid });
 
   // Анимация появления — только если этот вид (по uid его карты)

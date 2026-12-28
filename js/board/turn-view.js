@@ -4,10 +4,11 @@ import { PHASE, playerById } from '../rules/evolution.js';
 import { ready, tick, transitionAt, hasMealAction } from '../rules/turns.js';
 import { renderHunt } from './hunt-view.js';
 import { renderPowers } from './powers-view.js';
+import { renderEndgame } from './endgame-view.js';
 
 const el = id => document.getElementById(id);
-export const phaseNames = ['Эволюция', 'Кормовая база', 'Кормление'];
-const headings = ['Фаза эволюции', 'Определение кормовой базы', 'Фаза кормления'];
+export const phaseNames = ['Эволюция', 'Кормовая база', 'Кормление', 'Вымирание'];
+const headings = ['Фаза эволюции', 'Определение кормовой базы', 'Фаза кормления', 'Фаза вымирания'];
 let deadlineTimer, diceTimer;
 let lastPhase = '';
 
@@ -23,7 +24,7 @@ function schedule(room, me){
     if (current?.code !== room.code || current.game.step !== step) return;
     const seed = Math.random();
     try {
-      await mutate(r => tick(r, step, now(), () => seed));
+      await mutate(r => tick(r, step, now(), () => seed), {transition:true});
     } catch (error){
       console.warn('Не удалось переключить фазу', error);
       if (getRoom()?.game.step === step) deadlineTimer = setTimeout(attempt, 1800);
@@ -45,7 +46,8 @@ function animatePhase(room){
   const elapsed = Math.max(0, now() - g.phaseStartedAt);
   if (elapsed < 1700){
     const label = document.createElement('span');
-    label.textContent = headings[g.phase];
+    label.textContent = g.phase === PHASE.DEVELOPMENT && g.isLastTurn
+      ? 'Последний ход · Эволюция' : headings[g.phase];
     label.style.animationDelay = -elapsed + 'ms';
     cue.append(label);
   }
@@ -80,6 +82,7 @@ function animatePhase(room){
 export function renderTurns(room, me){
   const g = room.game;
   el('turnCenter').hidden = !g.autoTurns;
+  renderEndgame(room,me);
   if (!g.autoTurns) return;
   const myTurn = g.activePlayerId === me.id;
   const active = playerById(room, g.activePlayerId);
@@ -100,9 +103,7 @@ export function renderTurns(room, me){
   actions.hidden = !feeding || !myTurn || !!g.hunt || !!g.pendingPairs.length;
   if (developing){
     prompt.textContent = myTurn ? 'Ваш ход' : 'Ходит ' + active.name;
-    const hungry = me.table.filter(sp => sp.wasHungry).length;
-    detail.textContent = hungry ? 'Голодных видов: ' + hungry + ' · сброс вручную'
-      : 'Готовы ' + g.passed.length + ' из ' + room.players.length;
+    detail.textContent = 'Готовы ' + g.passed.length + ' из ' + room.players.length;
     button.onclick = () => {
       // Повтор транзакции использует те же значения кубиков.
       const rolls = Array.from({length:4}, () => Math.random());

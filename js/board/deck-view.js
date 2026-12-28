@@ -6,6 +6,7 @@
 import * as Drag from '../drag/index.js';
 import { getRoom, mutate } from './state.js';
 import { getSession } from '../session.js';
+import { PHASE } from '../rules/evolution.js';
 
 const VISIBLE_MAX = 3;
 
@@ -17,7 +18,8 @@ export function drawCard(){
     if (!me) return;
     if (!me.hand) me.hand = [];
     me.hand.push(r.deck.pop());
-    if (!r.deck.length) r.game.isLastTurn = true;
+    // После развития последнюю карту можно сыграть только в следующем ходу.
+    if (!r.deck.length && r.game.phase === PHASE.DEVELOPMENT) r.game.isLastTurn = true;
   });
 }
 
@@ -27,6 +29,11 @@ export function renderDeck(handleDropCb){
   pile.innerHTML = '';
 
   const deckCount = room.deck ? room.deck.length : 0;
+  pile.classList.toggle('empty-deck', !deckCount);
+  if (!deckCount){
+    pile.textContent = 'Пусто';
+    return;
+  }
   const visibleCards = Math.min(VISIBLE_MAX, Math.max(1, deckCount));
 
   for (let i = 0; i < visibleCards; i++){

@@ -80,7 +80,8 @@ test('Спячка с первого хода и запреты на повто�
   assert.equal(meal(r),false);
   setFoodBase(r,1);
   assert.ok(meal(r,'a','y'));
-  assert.equal(sp.wasHungry,false);
+  tick(r,r.game.step,transitionAt(r));
+  assert.ok(a.table.includes(sp));
   assert.equal(sp.sleptTurn,1);
   Object.assign(r.game,{phase:2,activePlayerId:'a',foodBase:3});
   assert.equal(use(r,action),false);
@@ -127,6 +128,7 @@ test('Пустая база не даёт лишней красной, пас з
   assert.equal(r.game.phase,2);
   assert.equal(sp.food,0);
   assert.ok(playHunt(r,'a',r.game.step,{kind:'pass'},130,1));
+  tick(r,r.game.step,transitionAt(r));
   assert.equal(r.game.turn,2);
 });
 test('Сброс цели в песочнице не оставляет вечного выбора', () => {

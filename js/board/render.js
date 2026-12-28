@@ -59,17 +59,18 @@ function renderTurnStatus(room, me){
   const pairOwner = pairChoices(room)[0]?.playerId;
   const active = room.players.find(p => p.id === (pairOwner ?? g.hunt?.ownerId ?? g.activePlayerId));
   const phaseTitle = g.autoTurns ? phaseNames[g.phase] : PHASES[g.phase]?.title;
-  const rolling = g.autoTurns && g.phase === PHASE.FOOD_BASE;
-  const isMyTurn = !rolling && !g.finished && !!active && active.id === me.id;
+  const automatic = g.autoTurns && [PHASE.FOOD_BASE,PHASE.EXTINCTION].includes(g.phase);
+  const isMyTurn = !automatic && !g.finished && !!active && active.id === me.id;
+  el.classList.toggle('last-turn',!!g.isLastTurn && !g.finished);
 
   let text;
   if (g.finished){
     text = 'Партия завершена';
   } else {
-    const parts = [`Ход ${g.turn}`, `${PHASE_ROMAN[g.phase] || ''} ${phaseTitle}`];
+    const parts = [g.isLastTurn ? 'Последний ход' : `Ход ${g.turn}`, `${PHASE_ROMAN[g.phase] || ''} ${phaseTitle}`];
     if (!g.autoTurns || g.phase === PHASE.FEEDING) parts.push(`раунд ${g.round}`);
     if (active && g.hunt) parts.push(isMyTurn ? 'ваша защита' : 'защищается ' + active.name);
-    else if (active && !rolling) parts.push(isMyTurn ? 'ваш ход' : 'ходит ' + active.name);
+    else if (active && !automatic) parts.push(isMyTurn ? 'ваш ход' : 'ходит ' + active.name);
     text = parts.join(' · ');
   }
   el.textContent = text;
